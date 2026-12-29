@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'levels.dart';
 import 'weapons.dart';
 
-enum ZType { walker, runner, babka }
+enum ZType { walker, runner, babka, fat }
 
 enum GState { run, dead, win }
 
@@ -39,6 +39,9 @@ class Thing {
   double hitT = 0; // вспышка от попадания
   double dieT = -1; // >=0 — зомби падает
   bool get alive => !coin && dieT < 0;
+  bool get fat => type == ZType.fat;
+  /// Толстый стоит между двумя рядами и перекрывает оба.
+  double get span => fat ? 0.9 : 0;
 }
 
 /// След пули для рисования.
@@ -139,7 +142,7 @@ class Game {
           final nl = th.lane + d;
           if (nl < 0 || nl > 2) continue;
           final busy = things.any((o) =>
-              o.alive && o != th && o.lane == nl && (o.wz - th.wz).abs() < 10);
+              o.alive && o != th && (o.lane == nl || (o.fat && o.lane + 1 == nl)) && (o.wz - th.wz).abs() < 10);
           if (!busy) opts.add(nl);
         }
         if (opts.isNotEmpty) {
@@ -148,13 +151,13 @@ class Game {
         }
       }
       th.x += (th.tx - th.x) * math.min(1.0, dt * 3.5);
-      if (z > playerZ - 0.8 && z < playerZ + 0.5 && (th.x - playerX).abs() < 0.95) {
+      if (z > playerZ - 0.8 && z < playerZ + 0.5 && (th.x - playerX).abs() < 0.95 + th.span) {
         state = GState.dead;
         endT = 0;
         onEnd?.call();
         return;
       }
-      if (z > playerZ && z < 28 && (th.x - laneX(lane)).abs() < 0.9) {
+      if (z > playerZ && z < 28 && (th.x - laneX(lane)).abs() < 0.9 + th.span) {
         danger = math.max(danger, 1 - (z - playerZ) / (28 - playerZ));
       }
     }
@@ -170,7 +173,14 @@ class Game {
   void _spawn() {
     while (_nextRow < dist + 78 && _nextRow < lv.length - 22) {
       final z = _nextRow;
-      if (rnd.nextDouble() < lv.babka) {
+      if (lv.index >= 2 && rnd.nextDouble() < 0.06 + lv.index * 0.012) {
+        // Толстый: медленный, живучий, занимает два ряда, третий свободен
+        final l = rnd.nextBool() ? 0 : 1;
+        final fat = Thing.zombie(z, l, ZType.fat, 0.3 + rnd.nextDouble() * 0.5, rnd.nextDouble(), 6 + lv.index ~/ 2);
+        fat.x = fat.tx = (laneX(l) + laneX(l + 1)) / 2;
+        things.add(fat);
+        _coins(z, [l, l + 1]);
+      } else if (rnd.nextDouble() < lv.babka) {
         final l = rnd.nextInt(3);
         things.add(Thing.zombie(z, l, ZType.babka, 4 * (0.7 + rnd.nextDouble() * 0.6), rnd.nextDouble(), 3 + lv.index ~/ 5));
         _coins(z, [l]);
@@ -206,7 +216,7 @@ class Game {
       if (!th.alive) continue;
       final z = th.wz - dist;
       if (z < playerZ - 0.3 || z > weapon.range) continue;
-      if ((th.x - playerX).abs() > width) continue;
+      if ((th.x - playerX).abs() > width + th.span) continue;
       if (z < best) {
         best = z;
         target = th;

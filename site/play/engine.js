@@ -221,7 +221,8 @@ class Game {
           if (nl < 0 || nl > 2) continue;
           if (
             !this.things.some(
-              (q) => !q.coin && q.dieT < 0 && q !== th && q.lane === nl && Math.abs(q.wz - th.wz) < 10,
+              (q) =>
+                !q.coin && q.dieT < 0 && q !== th && (q.lane === nl || (q.fat && q.lane + 1 === nl)) && Math.abs(q.wz - th.wz) < 10,
             )
           )
             o.push(nl);
@@ -232,14 +233,15 @@ class Game {
         }
       }
       th.x += (th.tx - th.x) * Math.min(1, dt * 3.5);
-      if (z > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95) {
+      const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
+      if (z > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
         this.state = 'dead';
         this.endT = 0;
         this.trigger = false;
         onEnd();
         return;
       }
-      if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9)
+      if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9 + span)
         this.danger = Math.max(this.danger, 1 - (z - PZ) / (28 - PZ));
     }
     this.things = this.things.filter((th) => !th.taken && th.wz - this.dist > -2 && !(th.dieT > 1.2));
@@ -271,7 +273,15 @@ class Game {
       R = Math.random;
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
-      if (R() < lv.babka) {
+      if (lv.index >= 2 && R() < 0.06 + lv.index * 0.012) {
+        // Толстый: медленный, живучий, перекрывает два ряда, третий всегда свободен
+        const l = R() < 0.5 ? 0 : 1,
+          fat = this.zombie(z, l, 'fat', 0.3 + R() * 0.5, 6 + Math.floor(lv.index / 2));
+        fat.fat = true;
+        fat.x = fat.tx = (laneX(l) + laneX(l + 1)) / 2;
+        this.things.push(fat);
+        this.coinsAt(z, [l, l + 1]);
+      } else if (R() < lv.babka) {
         const l = Math.floor(R() * 3);
         this.things.push(
           this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5)),
@@ -327,7 +337,7 @@ class Game {
     for (const th of this.things) {
       if (th.coin || th.dieT >= 0) continue;
       const z = th.wz - this.dist;
-      if (z < PZ - 0.3 || z > w.range || Math.abs(th.x - this.px) > wd) continue;
+      if (z < PZ - 0.3 || z > w.range || Math.abs(th.x - this.px) > wd + (th.fat ? 0.9 : 0)) continue;
       if (z < best) {
         best = z;
         tg = th;

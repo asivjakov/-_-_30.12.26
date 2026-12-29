@@ -385,7 +385,7 @@ class WorldPainter extends CustomPainter {
     final tp = th.type;
     final dying = th.dieT >= 0;
     final die = dying ? cl(th.dieT / 0.5) : 0.0;
-    final spd = tp == ZType.runner ? 10.0 : (tp == ZType.babka ? 6.0 : 5.0);
+    final spd = tp == ZType.runner ? 10.0 : (tp == ZType.babka ? 6.0 : (tp == ZType.fat ? 2.5 : 5.0));
     final double t = (dying ? 0.0 : g.t * spd) + th.seed * 20;
     final ff = fz(z);
     final hit = cl(th.hitT / 0.12);
@@ -396,6 +396,7 @@ class WorldPainter extends CustomPainter {
     c.save();
     c.translate(o.dx, o.dy);
     c.scale(s, s);
+    if (th.fat) c.scale(2.3, 1.25); // толстый на два ряда
     if (dying) {
       // лужа крови и падение
       c.drawOval(Rect.fromCenter(center: Offset.zero, width: 1.1 * die, height: 0.22 * die),
@@ -512,7 +513,8 @@ class WorldPainter extends CustomPainter {
     if (!dying) {
       final eye = tp == ZType.runner ? const Color(0xFFFF3020) : const Color(0xFFFFE070);
       for (final ex in [hx - 0.07, hx + 0.07]) {
-        glows.add(_Glow(o + Offset(ex * s, (hy - 0.02) * s), math.max(1.2, 0.03 * s), eye, 1 - ff * 0.6,
+        final sx = th.fat ? 2.3 : 1.0, sy = th.fat ? 1.25 : 1.0;
+        glows.add(_Glow(o + Offset(ex * s * sx, (hy - 0.02) * s * sy), math.max(1.2, 0.03 * s), eye, 1 - ff * 0.6,
             halo: math.max(3.0, 0.13 * s)));
       }
     }

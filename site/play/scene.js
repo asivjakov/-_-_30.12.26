@@ -176,17 +176,18 @@ function world(g) {
     } else {
       const img = th.type === 'babka' ? art.babka : th.type === 'runner' ? art.sprinter : art.zombie;
       const death = cl(th.dieT / 0.5),
-        h = unit * d * 1.19;
-      const beat = g.t * (th.type === 'runner' ? 19 : 10) + th.seed * 6;
+        h = unit * d * (th.fat ? 1.5 : 1.19),
+        fw = th.fat ? W * 0.62 * d : (h * 2) / 3; // толстый на два ряда
+      const beat = g.t * (th.type === 'runner' ? 19 : th.fat ? 5 : 10) + th.seed * 6;
       ctx.globalAlpha *= 1 - death;
-      disc(0, 0, h * 0.26, h * 0.04, '#0009');
-      ctx.rotate(0.045 * Math.sin(beat) + death * 1.2);
+      disc(0, 0, th.fat ? fw * 0.45 : h * 0.26, h * 0.04, '#0009');
+      ctx.rotate((th.fat ? 0.025 : 0.045) * Math.sin(th.fat ? beat * 0.5 : beat) + death * 1.2);
       ctx.scale(th.seed > 0.5 ? -1 : 1, 1);
-      ctx.drawImage(img, -h / 3, -h + h * 0.02 * Math.cos(beat * 2), (h * 2) / 3, h);
+      ctx.drawImage(img, -fw / 2, -h + h * 0.02 * Math.cos(beat * 2), fw, h);
       if (th.hitT > 0) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha *= 0.75;
-        ctx.drawImage(img, -h / 3, -h + h * 0.02 * Math.cos(beat * 2), (h * 2) / 3, h);
+        ctx.drawImage(img, -fw / 2, -h + h * 0.02 * Math.cos(beat * 2), fw, h);
       }
     }
     ctx.restore();

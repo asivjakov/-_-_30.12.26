@@ -170,7 +170,6 @@ class Game {
         !things.any((th) => th.alive && th.wz - dist > playerZ - 1.5);
     _clearT = cleared ? _clearT + dt : 0;
     if (dist >= lv.length || _clearT > 0.5) {
-      dist = math.max(dist, lv.length);
       state = GState.win;
       endT = 0;
       onEnd?.call();

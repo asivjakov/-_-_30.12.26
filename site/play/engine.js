@@ -253,7 +253,6 @@ class Game {
       !this.things.some((th) => !th.coin && th.dieT < 0 && th.wz - this.dist > PZ - 1.5);
     this.clearT = cleared ? (this.clearT || 0) + dt : 0;
     if (this.dist >= lv.length || this.clearT > 0.5) {
-      this.dist = Math.max(this.dist, lv.length);
       this.state = 'win';
       this.endT = 0;
       this.trigger = false;

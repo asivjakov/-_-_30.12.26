@@ -389,7 +389,7 @@ function loop(n) {
     if (g.state === 'dead' && g.endT < 0.8) scream(g.endT, W, H, g.killer);
     else world(g, W, H);
     $('g-coins').textContent = g.coins;
-    $('baru').style.width = cl(g.dist / g.lv.length) * 100 + '%';
+    $('baru').style.width = (g.state === 'win' ? 1 : cl(g.dist / g.lv.length)) * 100 + '%';
     $('ammo').textContent = g.reload > 0 ? g.reload.toFixed(1) + ' с' : `${g.ammo} / ${g.weapon.mag}`;
     $('ammo').style.color = g.reload > 0 ? '#ff8a6a' : '#fff';
     $('beg').hidden = !(g.state === 'run' && g.t < 1.4);

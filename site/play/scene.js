@@ -245,10 +245,6 @@ function world(g) {
       line(xAt(x, d), yAt(d), xAt(x, e), yAt(e), '#fff6', d * 2);
     }
   }
-  if (g.lv.length - g.dist < 70) {
-    const d = depth(g.lv.length - g.dist + PZ);
-    line(xAt(-3, d), yAt(d), xAt(3, d), yAt(d), '#ffedac', d * 6);
-  }
   drawOrder.length = 0;
   for (const th of g.things) {
     const z = th.wz - g.dist;

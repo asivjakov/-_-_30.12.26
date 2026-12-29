@@ -236,6 +236,7 @@ class Game {
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (z > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
         this.state = 'dead';
+        this.killer = th.type; // кто убил: от этого зависит скример
         this.endT = 0;
         this.trigger = false;
         onEnd();

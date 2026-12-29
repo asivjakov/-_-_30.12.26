@@ -16,7 +16,7 @@ resize();
 addEventListener('resize', resize);
 async function loadArt() {
   await Promise.all(
-    ['alley', 'zombie', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ['alley', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp';
       await img.decode();
@@ -331,9 +331,21 @@ function world(g) {
   ctx.fillStyle = '#fff6';
   ctx.fill();
 }
-function scream(t, w, h) {
+// Скример показывает того, кто убил: бабку, гопника, гиганта или обычного зомби
+function scream(t, w, h, killer) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
-  const width = w * (1.55 + t * 0.8);
-  ctx.drawImage(art.zombie, (w - width) / 2 + Math.sin(t * 90) * 9, 0, width, width * 1.5);
+  const shake = Math.sin(t * 90) * 9;
+  if (killer === 'fat') {
+    // у гиганта нет портрета: берём крупно один кадр из его анимации
+    const img = art.heavy,
+      cw = img.width / 4,
+      chh = img.height / 3,
+      size = w * (2.0 + t * 0.7);
+    ctx.drawImage(img, 1, 1, cw - 2, chh - 2, (w - size) / 2 + shake, h * 0.07, size, size);
+    return;
+  }
+  const img = (killer === 'babka' && art.babka) || (killer === 'runner' && art.sprinter) || art.zombie,
+    width = w * (1.55 + t * 0.8);
+  ctx.drawImage(img, (w - width) / 2 + shake, 0, width, width * 1.5);
 }

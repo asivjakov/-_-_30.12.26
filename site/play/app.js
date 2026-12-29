@@ -386,7 +386,7 @@ function loop(n) {
     if (a !== game.lastShot) sound('shot');
     if (b !== game.coins) sound('coin');
     const g = game;
-    if (g.state === 'dead' && g.endT < 0.8) scream(g.endT, W, H);
+    if (g.state === 'dead' && g.endT < 0.8) scream(g.endT, W, H, g.killer);
     else world(g, W, H);
     $('g-coins').textContent = g.coins;
     $('baru').style.width = cl(g.dist / g.lv.length) * 100 + '%';

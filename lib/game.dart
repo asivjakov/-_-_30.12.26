@@ -78,6 +78,7 @@ class Game {
   GState state = GState.run;
   final List<Thing> things = [];
   double _nextRow = 34;
+  double _clearT = 0;
 
   void Function()? onCoin;
   void Function()? onEnd;
@@ -163,7 +164,13 @@ class Game {
     }
     things.removeWhere((th) => th.taken || th.wz - dist < -2 || th.dieT > 1.2);
 
-    if (dist >= lv.length) {
+    // Все волны вышли и живых зомби впереди нет: через полсекунды финиш
+    final cleared = dist > lv.length - 100 &&
+        _nextRow >= lv.length - 22 &&
+        !things.any((th) => th.alive && th.wz - dist > playerZ - 1.5);
+    _clearT = cleared ? _clearT + dt : 0;
+    if (dist >= lv.length || _clearT > 0.5) {
+      dist = math.max(dist, lv.length);
       state = GState.win;
       endT = 0;
       onEnd?.call();

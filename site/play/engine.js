@@ -246,7 +246,14 @@ class Game {
         this.danger = Math.max(this.danger, 1 - (z - PZ) / (28 - PZ));
     }
     this.things = this.things.filter((th) => !th.taken && th.wz - this.dist > -2 && !(th.dieT > 1.2));
-    if (this.dist >= lv.length) {
+    // Все волны уже вышли и живых зомби впереди нет: через полсекунды финиш, без долгой пробежки
+    const cleared =
+      this.dist > lv.length - 100 &&
+      this.next >= lv.length - 22 &&
+      !this.things.some((th) => !th.coin && th.dieT < 0 && th.wz - this.dist > PZ - 1.5);
+    this.clearT = cleared ? (this.clearT || 0) + dt : 0;
+    if (this.dist >= lv.length || this.clearT > 0.5) {
+      this.dist = Math.max(this.dist, lv.length);
       this.state = 'win';
       this.endT = 0;
       this.trigger = false;

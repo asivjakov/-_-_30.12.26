@@ -38,6 +38,18 @@ function rewardFlow(title, sub, done) {
   $('rtitle').textContent = title;
   $('rsub').textContent = sub;
   show('loot');
+  // перезапуск анимации появления сундука
+  const loot = $('loot'),
+    chest = $('chest');
+  loot.classList.remove('anim');
+  chest.classList.remove('drop');
+  void chest.offsetWidth;
+  loot.classList.add('anim');
+  chest.classList.add('drop');
+  setTimeout(() => {
+    vib(40);
+    sound('hit');
+  }, 420);
 }
 // Ежедневный бонус забирается сам при входе в меню
 function dailyCheck() {
@@ -99,7 +111,8 @@ $('open').onclick = () => {
   if (!spinning && !SV.boxes && rewardDone) {
     const done = rewardDone;
     rewardDone = null;
-    $('loot').classList.remove('reward');
+    $('loot').classList.remove('reward', 'anim');
+    $('chest').classList.remove('drop');
     done();
     return;
   }

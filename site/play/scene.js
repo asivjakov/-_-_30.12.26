@@ -24,6 +24,7 @@ async function loadArt() {
       art[name] = img;
     }),
   ]);
+  measureSheets();
   try {
     drawYard = initYard();
   } catch (e) {
@@ -142,11 +143,62 @@ const tau = Math.PI * 2;
 function pose(gait, cycle) {
   return gait.order[Math.floor((cycle - Math.floor(cycle)) * gait.order.length)];
 }
+// Кадры в атласах нарисованы с небольшим сдвигом: персонаж «прыгает» между ними.
+// Один раз меряем каждый кадр (центр плеч и линию ступней) и выравниваем при рисовании.
+const shift = {};
+function measureSheets() {
+  for (const gait of Object.values(gaits)) {
+    const img = art[gait.sheet],
+      columns = gait.columns ?? 6,
+      rows = gait.order.length / columns,
+      cw = 96,
+      ch = Math.round((cw * img.height * columns) / (img.width * rows)),
+      c = document.createElement('canvas'),
+      x = c.getContext('2d', { willReadFrequently: true }),
+      list = [];
+    c.width = cw;
+    c.height = ch;
+    try {
+      for (let i = 0; i < gait.order.length; i++) {
+        x.clearRect(0, 0, cw, ch);
+        const w = img.width / columns,
+          hh = img.height / rows;
+        x.drawImage(img, (i % columns) * w, Math.floor(i / columns) * hh, w, hh, 0, 0, cw, ch);
+        const a = x.getImageData(0, 0, cw, ch).data;
+        let top = ch,
+          bottom = 0;
+        for (let y = 0; y < ch; y++)
+          for (let q = 0; q < cw; q++)
+            if (a[(y * cw + q) * 4 + 3] > 60) {
+              if (y < top) top = y;
+              bottom = y;
+            }
+        let sx = 0,
+          n = 0;
+        const band = top + (bottom - top) * 0.45;
+        for (let y = top; y < band; y++)
+          for (let q = 0; q < cw; q++)
+            if (a[(y * cw + q) * 4 + 3] > 60) {
+              sx += q;
+              n++;
+            }
+        list.push([n ? sx / n / cw : 0.5, bottom / ch]);
+      }
+      const mid = (k) => list.map((v) => v[k]).sort((p, q) => p - q)[list.length >> 1];
+      const mx = mid(0),
+        my = mid(1);
+      shift[gait.sheet] = list.map(([cx, by]) => [cx - mx, by - my]);
+    } catch (e) {
+      shift[gait.sheet] = null;
+    }
+  }
+}
 function drawPose(gait, index, h, width = (h * 2) / 3) {
   const img = art[gait.sheet];
   const columns = gait.columns ?? 6,
     w = img.width / columns,
-    row = (img.height * columns) / gait.order.length;
+    row = (img.height * columns) / gait.order.length,
+    s = shift[gait.sheet]?.[index] || [0, 0];
   // Slight inset keeps adjacent cells out of the bilinear filter at small sizes.
   ctx.drawImage(
     img,
@@ -154,11 +206,27 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.fat ? 0.5 : 0.548),
-    -h,
+    -width * (gait === gaits.fat ? 0.5 : 0.548) - s[0] * width,
+    -h - s[1] * h,
     width,
     h,
   );
+}
+// Плавный шаг: текущий кадр целиком, к концу кадра поверх проявляется следующий
+function drawStep(gait, cycle, h, width) {
+  const n = gait.order.length,
+    f = (cycle - Math.floor(cycle)) * n,
+    i = Math.floor(f),
+    a = f - i,
+    alpha = ctx.globalAlpha;
+  drawPose(gait, gait.order[i % n], h, width);
+  // смешиваем только в конце кадра: переход мягкий, но без «двойного» персонажа
+  const b = cl((a - 0.55) / 0.45);
+  if (b > 0.02) {
+    ctx.globalAlpha = alpha * b * b * (3 - 2 * b);
+    drawPose(gait, gait.order[(i + 1) % n], h, width);
+    ctx.globalAlpha = alpha;
+  }
 }
 function enemyCycle(th, time) {
   // Cadence follows the actual speed roll but stays readable at its extremes.
@@ -192,11 +260,14 @@ function drawEnemy(th, t, h, width) {
     h * limp * sway * 0.45,
     h * (0.018 - 0.009 * Math.cos(2 * tau * cycle) + th.hitT * 0.12),
   );
-  ctx.rotate(limp * sway + turn * 0.18 + death * 1.2);
+  // Попадание: зомби дёргается и отшатывается
+  const stagger = th.hitT > 0 ? (th.seed > 0.5 ? 1 : -1) * th.hitT * 1.7 : 0;
+  ctx.rotate(limp * sway + turn * 0.18 + death * 1.2 + stagger);
+  if (th.hitT > 0) ctx.scale(1 + th.hitT * 0.5, 1 - th.hitT * 0.5);
   // Mirror the second half of the heavy gait so the other boot leads.
   const reverse = th.fat && cycle % 1 >= 0.5;
   if (th.seed > 0.5 !== reverse) ctx.scale(-1, 1);
-  drawPose(gait, index, h, width);
+  drawStep(gait, cycle, h, width);
   if (th.hitT > 0) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha *= 0.75;
@@ -222,6 +293,109 @@ function drawHeldGun(weapon, unit, recoil) {
   ctx.rotate(-0.8 - 0.13 * recoil);
   const [gripX, gripY] = gunGrip[weapon.id];
   ctx.drawImage(handGun, -width * gripX, (-width / 2) * gripY, width, width / 2);
+}
+// ===== Выстрелы: вспышка, пуля-трассер, гильза, дым, кровь и искры =====
+const parts = [];
+let seenShot = -1,
+  fxLast = 0;
+function shots(g, mx, my, unit, depth, xAt, yAt) {
+  const now = performance.now() / 1000,
+    dt = Math.min(0.05, now - fxLast || 0);
+  fxLast = now;
+  const big = g.weapon.kind === 'shotgun' || g.weapon.kind === 'flare',
+    flare = g.weapon.kind === 'flare',
+    hot = flare ? '#ff7a2a' : '#ffd36b';
+  if (g.lastShot !== seenShot && g.t - g.lastShot < 0.06) {
+    seenShot = g.lastShot;
+    if (!flare)
+      parts.push({ k: 'shell', x: mx, y: my, vx: unit * (0.9 + Math.random() * 0.6), vy: -unit * (1.3 + Math.random() * 0.7), r: 0, vr: 12 + Math.random() * 14, t: 0, l: 0.6 });
+    for (let i = 0; i < (big ? 7 : 3); i++)
+      parts.push({ k: 'smoke', x: mx, y: my, vx: (Math.random() - 0.5) * unit * 0.4, vy: -unit * (0.15 + Math.random() * 0.35), t: 0, l: 0.45 + Math.random() * 0.4, s: unit * (0.03 + Math.random() * 0.03) });
+  }
+  for (const tr of g.tracers) {
+    const d = depth(tr.z),
+      tx = xAt(tr.x, d),
+      ty = yAt(d) - unit * d * 0.62;
+    // пуля летит, а не появляется сразу: яркая голова и тающий хвост
+    const p = cl(tr.age / 0.045),
+      q = cl(p - 0.45),
+      a = 1 - cl(tr.age / 0.12);
+    const hx = mx + (tx - mx) * p,
+      hy = my + (ty - my) * p;
+    const grd = ctx.createLinearGradient(mx + (tx - mx) * q, my + (ty - my) * q, hx, hy);
+    grd.addColorStop(0, 'rgba(255,220,140,0)');
+    grd.addColorStop(1, 'rgba(255,240,190,' + a + ')');
+    line(mx + (tx - mx) * q, my + (ty - my) * q, hx, hy, grd, flare ? 4 : 2.2);
+    if (p >= 1 && !tr.fx) {
+      tr.fx = 1;
+      const n = tr.hit ? (big ? 16 : 10) : 6;
+      for (let i = 0; i < n; i++)
+        parts.push({
+          k: tr.hit && !flare ? 'blood' : 'spark',
+          x: tx,
+          y: ty,
+          vx: (Math.random() - 0.5) * unit * 1.6 * d,
+          vy: -unit * d * Math.random() * 1.3,
+          t: 0,
+          l: 0.35 + Math.random() * 0.35,
+          s: unit * d * (0.012 + Math.random() * 0.022),
+        });
+    }
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const o = parts[i];
+    o.t += dt;
+    if (o.t > o.l) {
+      parts.splice(i, 1);
+      continue;
+    }
+    o.x += o.vx * dt;
+    o.y += o.vy * dt;
+    const f = 1 - o.t / o.l;
+    if (o.k === 'smoke') {
+      o.vx *= 0.96;
+      disc(o.x, o.y, o.s * (1 + o.t * 4), o.s * (1 + o.t * 4), 'rgba(190,190,200,' + 0.22 * f + ')');
+    } else if (o.k === 'shell') {
+      o.vy += unit * 6 * dt;
+      o.r += o.vr * dt;
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.rotate(o.r);
+      ctx.fillStyle = 'rgba(214,170,74,' + f + ')';
+      ctx.fillRect(-unit * 0.012, -unit * 0.005, unit * 0.024, unit * 0.01);
+      ctx.restore();
+    } else {
+      o.vy += unit * 4 * dt;
+      disc(o.x, o.y, o.s * f + 0.5, o.s * f + 0.5, o.k === 'blood' ? 'rgba(120,8,8,' + f + ')' : 'rgba(255,200,110,' + f + ')');
+    }
+  }
+}
+// Вспышка у ствола рисуется поверх темноты, чтобы она освещала сцену
+function muzzleFlash(g, mx, my, unit) {
+  const since = g.t - g.lastShot;
+  if (since > 0.07) return;
+  const k = 1 - since / 0.07,
+    flare = g.weapon.kind === 'flare',
+    big = g.weapon.kind === 'shotgun' || flare,
+    r = unit * (big ? 0.2 : 0.12) * (0.75 + 0.25 * k),
+    c = flare ? '255,122,42' : '255,214,120';
+  const glow = ctx.createRadialGradient(mx, my, 0, mx, my, r * 4.5);
+  glow.addColorStop(0, 'rgba(' + c + ',' + 0.55 * k + ')');
+  glow.addColorStop(1, 'rgba(' + c + ',0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(mx - r * 4.5, my - r * 4.5, r * 9, r * 9);
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(g.lastShot * 37);
+  ctx.beginPath();
+  for (let i = 0; i < 14; i++) {
+    const rr = i % 2 ? r * 0.35 : r * (0.7 + ((i * 7) % 5) * 0.12);
+    ctx.lineTo(Math.cos((i / 14) * tau) * rr, Math.sin((i / 14) * tau) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,245,210,' + k + ')';
+  ctx.fill();
+  ctx.restore();
 }
 const drawOrder = [];
 const farFirst = (a, b) => b.wz - a.wz;
@@ -286,12 +460,12 @@ function world(g) {
   const swing = Math.sin(stride) * unit * 0.011;
   const lift = unit * (0.018 + 0.009 * Math.cos(2 * stride));
   const pivotX = px + swing,
-    pivotY = py + lift;
+    pivotY = py + lift + recoil * unit * 0.012;
   disc(px, py, unit * 0.195, unit * 0.035, '#0009');
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(lean);
-  drawPose(gaits.hero, frame, unit);
+  drawStep(gaits.hero, cycle, unit);
   // Anchor the weapon and tracers to the right hand in the same local space.
   const handX = unit * 0.185,
     handY = unit * (-0.88 - 0.022 * recoil);
@@ -300,16 +474,13 @@ function world(g) {
   ctx.restore();
   const mx = pivotX + handX * Math.cos(lean) - handY * Math.sin(lean),
     my = pivotY + handX * Math.sin(lean) + handY * Math.cos(lean);
-  for (const tr of g.tracers) {
-    const d = depth(tr.z);
-    line(mx, my, xAt(tr.x, d), yAt(d) - unit * d * 0.6, '#ffe693', 1.8);
-    disc(mx, my, W * 0.035, W * 0.035, '#ffbe40cc');
-  }
+  shots(g, mx, my, unit, depth, xAt, yAt);
   const light = ctx.createRadialGradient(px, H * 0.57, W * 0.18, px, H * 0.57, H * 0.62);
   light.addColorStop(0, 'transparent');
   light.addColorStop(1, 'rgba(2,6,9,' + (0.55 + g.lv.dark * 0.48) + ')');
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, W, H);
+  muzzleFlash(g, mx, my, unit);
   if (g.danger > 0) {
     const pulse = ctx.createRadialGradient(W / 2, H / 2, W * 0.32, W / 2, H / 2, H * 0.57);
     pulse.addColorStop(0, 'transparent');

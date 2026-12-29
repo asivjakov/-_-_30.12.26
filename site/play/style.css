@@ -1054,5 +1054,70 @@ hr {
 }
 #loot.reward #chest {
   transform: scale(1.35);
-  margin: 30px auto 34px;
+  margin: 40px auto 44px;
 }
+/* Появление сундука: падает сверху, бьётся о землю, пружинит, за ним крутятся лучи */
+#loot.reward #chest.drop {
+  animation:
+    chestDrop 1s cubic-bezier(0.22, 0.9, 0.32, 1) both,
+    chestIdle 2.6s 1.1s ease-in-out infinite;
+}
+@keyframes chestDrop {
+  0% { transform: translateY(-75vh) scale(1.1) rotate(-14deg); opacity: 0; }
+  42% { transform: translateY(0) scale(1.55, 1.12) rotate(2deg); opacity: 1; }
+  56% { transform: translateY(-28px) scale(1.24, 1.48) rotate(-2deg); }
+  70% { transform: translateY(0) scale(1.46, 1.24) rotate(0); }
+  84% { transform: translateY(-7px) scale(1.32, 1.39); }
+  100% { transform: translateY(0) scale(1.35); }
+}
+@keyframes chestIdle {
+  0%, 100% { transform: translateY(0) scale(1.35); }
+  50% { transform: translateY(-6px) scale(1.37); }
+}
+#chest::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 360px;
+  height: 360px;
+  margin: -180px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#ffd98a40 0 9deg, transparent 9deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%);
+  mask: radial-gradient(circle, #000 18%, transparent 68%);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+#loot.reward #chest.drop::before {
+  animation:
+    raysIn 0.7s 0.42s both,
+    raysSpin 9s linear infinite;
+}
+@keyframes raysIn { from { opacity: 0; scale: 0.2; } to { opacity: 1; scale: 1; } }
+@keyframes raysSpin { to { rotate: 360deg; } }
+#chest::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 220px;
+  height: 44px;
+  margin-left: -110px;
+  border-radius: 50%;
+  background: radial-gradient(#ffd98aaa, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+#loot.reward #chest.drop::after {
+  animation: dust 0.8s 0.4s both;
+}
+@keyframes dust { from { opacity: 1; transform: scale(0.3); } to { opacity: 0; transform: scale(2); } }
+#loot.reward.anim #rhead {
+  animation: titleIn 0.6s 0.55s both;
+}
+#loot.reward.anim #open {
+  animation: titleIn 0.5s 0.9s both;
+}
+@keyframes titleIn { from { opacity: 0; transform: translateY(18px) scale(0.92); } to { opacity: 1; transform: none; } }

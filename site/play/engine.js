@@ -1,0 +1,316 @@
+'use strict';
+/* ================= ДАННЫЕ ================= */
+const LV = [
+  ['Гаражи', 260, 8.0, 26, 0, 0, 0, 0.25],
+  ['Теплотрасса', 300, 8.6, 24, 0.15, 0, 0, 0.3],
+  ['Промзона', 340, 9.2, 23, 0.25, 0.15, 0, 0.35],
+  ['Пустырь', 380, 9.8, 22, 0.3, 0.2, 0.08, 0.4],
+  ['Котельная', 410, 10.4, 21, 0.35, 0.25, 0.12, 0.45],
+  ['Стройка', 440, 11, 20, 0.4, 0.3, 0.15, 0.5],
+  ['Железка', 470, 11.6, 20, 0.45, 0.3, 0.18, 0.55],
+  ['Лесополоса', 500, 12.2, 19, 0.5, 0.35, 0.2, 0.6],
+  ['Заброшка', 530, 12.8, 19, 0.5, 0.4, 0.22, 0.62],
+  ['Старое кладбище', 560, 13.4, 18, 0.55, 0.4, 0.25, 0.66],
+  ['Овраг', 590, 14, 18, 0.6, 0.45, 0.25, 0.7],
+  ['Туман', 620, 14.5, 17, 0.6, 0.5, 0.28, 0.78],
+  ['Без фонарей', 650, 15, 17, 0.65, 0.5, 0.3, 0.85],
+  ['Последний гараж', 680, 15.5, 16, 0.7, 0.55, 0.3, 0.8],
+  ['Домой', 720, 16, 16, 0.75, 0.6, 0.32, 0.88],
+].map(([name, length, speed, gap, two, runner, babka, dark], index) => ({
+  index,
+  name,
+  length,
+  speed,
+  gap,
+  two,
+  runner,
+  babka,
+  dark,
+}));
+const WEAP = [
+  ['pistol', 'Пистолет', 0, 1, 2.5, 8, 1.2, 32, 'pistol'],
+  ['sawn', 'Обрез', 120, 3, 1.2, 2, 1.5, 20, 'shotgun'],
+  ['smg', 'Пистолет-пулемёт', 250, 1, 8, 30, 1.8, 36, 'smg'],
+  ['rifle', 'Автомат', 450, 2, 6, 30, 1.7, 55, 'rifle'],
+  ['flare', 'Ракетница', 700, 6, 0.9, 1, 1.0, 60, 'flare'],
+].map(([id, name, price, damage, rate, mag, reload, range, kind]) => ({
+  id,
+  name,
+  price,
+  damage,
+  rate,
+  mag,
+  reload,
+  range,
+  kind,
+}));
+const SKINS = [
+  ['std', 'Заводской', 0, 0x34343a, 0x6e727a, 0x6a4226, 0],
+  ['rust', 'Ржавчина', 40, 0x7a3e1e, 0x8e5a36, 0x4a2a18, 1],
+  ['camo', 'Камуфляж', 80, 0x4a5a34, 0x5c6650, 0x3a4428, 2],
+  ['khokhloma', 'Хохлома', 150, 0x1a1414, 0xc8962a, 0x9e1a14, 3],
+  ['ice', 'Лёд', 250, 0x8cbce0, 0xddeffa, 0x4a86b8, 4],
+  ['gold', 'Золото', 400, 0xd8a82a, 0xf2d06a, 0x8a6414, 5],
+].map(([id, name, price, body, metal, wood, pattern]) => ({
+  id,
+  name,
+  price,
+  body,
+  metal,
+  wood,
+  pattern,
+}));
+const wById = (id) => WEAP.find((w) => w.id === id) || WEAP[0],
+  sById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
+
+/* ================= СОХРАНЕНИЕ ================= */
+const KEY = 'ne-oglyadyvaysya-v1';
+let SV = {
+  unlocked: 1,
+  coins: 0,
+  best: {},
+  weapon: 'pistol',
+  weapons: ['pistol'],
+  skins: {},
+  skin: {},
+  boxes: 0,
+  claim: -1,
+  streak: 0,
+  sound: true,
+};
+try {
+  Object.assign(SV, JSON.parse(localStorage.getItem(KEY) || '{}'));
+} catch (e) {}
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(SV));
+  } catch {
+    document.getElementById('storage').hidden = false;
+  }
+}
+const skinsOf = (w) => SV.skins[w] || ['std'],
+  skinOf = (w) => SV.skin[w] || 'std';
+
+/* ================= УТИЛИТЫ ================= */
+const $ = (i) => document.getElementById(i);
+const hsh = (n) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+const cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+const C = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const laneX = (l) => (l - 1) * 1.8;
+const vib = (ms) => {
+  try {
+    navigator.vibrate && navigator.vibrate(ms);
+  } catch (e) {}
+};
+
+/* ================= ЛОГИКА ================= */
+const PZ = 2.6;
+class Game {
+  constructor(lv, demo = false, weapon = WEAP[0]) {
+    Object.assign(this, {
+      lv,
+      demo,
+      weapon,
+      t: 0,
+      dist: 0,
+      px: 0,
+      danger: 0,
+      endT: 0,
+      lane: 1,
+      coins: 0,
+      kills: 0,
+      state: 'run',
+      things: [],
+      next: 34,
+      ammo: weapon.mag,
+      reload: 0,
+      cd: 0,
+      lastShot: -9,
+      trigger: false,
+      tracers: [],
+    });
+  }
+  move(d) {
+    if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + d));
+  }
+  update(dt) {
+    this.t += dt;
+    if (this.demo) {
+      this.dist += 2 * dt;
+      return;
+    }
+    if (this.state !== 'run') {
+      this.endT += dt;
+      return;
+    }
+    const lv = this.lv;
+    this.dist += lv.speed * dt;
+    this.cd -= dt;
+    if (this.reload > 0) {
+      this.reload -= dt;
+      if (this.reload <= 0) {
+        this.reload = 0;
+        this.ammo = this.weapon.mag;
+      }
+    }
+    if (this.trigger) this.shoot();
+    for (const tr of this.tracers) tr.age += dt;
+    this.tracers = this.tracers.filter((tr) => tr.age < 0.12);
+    this.px += (laneX(this.lane) - this.px) * Math.min(1, dt * 16);
+    this.spawn();
+    this.danger = 0;
+    for (const th of this.things) {
+      if (th.coin) {
+        const z = th.wz - this.dist;
+        if (!th.taken && z > PZ - 1.2 && z < PZ + 0.6 && Math.abs(th.x - this.px) < 0.9) {
+          th.taken = true;
+          this.coins++;
+          vib(8);
+        }
+        continue;
+      }
+      if (th.dieT >= 0) {
+        th.dieT += dt;
+        continue;
+      }
+      th.hitT = Math.max(0, th.hitT - dt);
+      th.wz -= th.v * dt;
+      const z = th.wz - this.dist;
+      if (th.type === 'babka' && !th.switched && z < lv.speed * 2 + 8) {
+        th.switched = true;
+        const o = [];
+        for (const d of [-1, 1]) {
+          const nl = th.lane + d;
+          if (nl < 0 || nl > 2) continue;
+          if (
+            !this.things.some(
+              (q) => !q.coin && q.dieT < 0 && q !== th && q.lane === nl && Math.abs(q.wz - th.wz) < 10,
+            )
+          )
+            o.push(nl);
+        }
+        if (o.length) {
+          th.lane = o[Math.floor(Math.random() * o.length)];
+          th.tx = laneX(th.lane);
+        }
+      }
+      th.x += (th.tx - th.x) * Math.min(1, dt * 3.5);
+      if (z > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95) {
+        this.state = 'dead';
+        this.endT = 0;
+        this.trigger = false;
+        onEnd();
+        return;
+      }
+      if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9)
+        this.danger = Math.max(this.danger, 1 - (z - PZ) / (28 - PZ));
+    }
+    this.things = this.things.filter((th) => !th.taken && th.wz - this.dist > -2 && !(th.dieT > 1.2));
+    if (this.dist >= lv.length) {
+      this.state = 'win';
+      this.endT = 0;
+      this.trigger = false;
+      onEnd();
+    }
+  }
+  zombie(wz, lane, type, v, hp) {
+    return {
+      coin: false,
+      wz,
+      lane,
+      x: laneX(lane),
+      tx: laneX(lane),
+      type,
+      v,
+      hp,
+      seed: Math.random(),
+      switched: false,
+      hitT: 0,
+      dieT: -1,
+    };
+  }
+  spawn() {
+    const lv = this.lv,
+      R = Math.random;
+    while (this.next < this.dist + 78 && this.next < lv.length - 22) {
+      const z = this.next;
+      if (R() < lv.babka) {
+        const l = Math.floor(R() * 3);
+        this.things.push(this.zombie(z, l, 'babka', 1, 3 + Math.floor(lv.index / 5)));
+        this.coinsAt(z, [l]);
+      } else {
+        const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);
+        for (const l of lanes) {
+          const f = R() < lv.runner;
+          this.things.push(
+            this.zombie(
+              z + R() * 2,
+              l,
+              f ? 'runner' : 'walker',
+              f ? 2.6 : 0.8,
+              f ? 1 + Math.floor(lv.index / 7) : 2 + Math.floor(lv.index / 5),
+            ),
+          );
+        }
+        this.coinsAt(z, lanes);
+      }
+      this.next += lv.gap * (0.85 + R() * 0.45);
+    }
+  }
+  coinsAt(z, used) {
+    if (Math.random() > 0.65) return;
+    const free = [0, 1, 2].filter((l) => !used.includes(l)),
+      l = free[Math.floor(Math.random() * free.length)];
+    for (let i = 0; i < 5; i++)
+      this.things.push({
+        coin: true,
+        wz: z - this.lv.gap * 0.55 + i * 1.6,
+        lane: l,
+        x: laneX(l),
+        seed: Math.random(),
+        taken: false,
+      });
+  }
+  shoot() {
+    const w = this.weapon;
+    if (this.cd > 0 || this.reload > 0 || this.state !== 'run') return;
+    if (this.ammo <= 0) {
+      this.reload = w.reload;
+      return;
+    }
+    this.ammo--;
+    this.cd = 1 / w.rate;
+    this.lastShot = this.t;
+    vib(12);
+    let tg = null,
+      best = 1e9;
+    const wd = w.kind === 'shotgun' ? 1.05 : 0.85;
+    for (const th of this.things) {
+      if (th.coin || th.dieT >= 0) continue;
+      const z = th.wz - this.dist;
+      if (z < PZ - 0.3 || z > w.range || Math.abs(th.x - this.px) > wd) continue;
+      if (z < best) {
+        best = z;
+        tg = th;
+      }
+    }
+    if (tg) {
+      tg.hp -= w.damage;
+      tg.hitT = 0.12;
+      tg.wz += 0.35;
+      this.tracers.push({ x: tg.x, z: best, hit: true, age: 0 });
+      if (tg.hp <= 0) {
+        tg.dieT = 0;
+        this.kills++;
+        this.coins++;
+        vib(30);
+      }
+    } else this.tracers.push({ x: this.px, z: w.range, hit: false, age: 0 });
+    if (this.ammo === 0) this.reload = w.reload;
+  }
+}

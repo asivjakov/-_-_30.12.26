@@ -1,0 +1,410 @@
+'use strict';
+let scr = 'menu',
+  game = null,
+  paused = false,
+  ended = false,
+  ready = false;
+const sounds = {};
+for (const name of ['shot', 'wind', 'coin', 'hit']) sounds[name] = new Audio('art/' + name + '.wav');
+sounds.wind.loop = true;
+sounds.wind.volume = 0.52;
+function sound(name) {
+  if (!SV.sound) return;
+  const a = sounds[name];
+  a.currentTime = 0;
+  a.play().catch(() => {});
+}
+function wind() {
+  if (SV.sound && scr === 'game' && !paused && game?.state === 'run') sounds.wind.play().catch(() => {});
+  else sounds.wind.pause();
+}
+function shoot() {
+  if (!game || paused || game.state !== 'run') return;
+  const before = game.ammo;
+  game.shoot();
+  if (game.ammo < before) sound('shot');
+}
+function show(s) {
+  scr = s;
+  for (const [id, key] of Object.entries({
+    menu: 'menu',
+    levels: 'levels',
+    loot: 'loot',
+    arm: 'armory',
+    game: 'game',
+  })) {
+    $(id).hidden = s !== key;
+  }
+  $('stage').classList.toggle('running', s === 'game');
+  wind();
+  if (s === 'menu' || s === 'levels') renderMenu();
+  if (s === 'armory') renderArm();
+  if (s === 'loot') {
+    if (!spinning) {
+      $('slot').hidden = true;
+      $('chest').classList.remove('open');
+    }
+    renderLoot();
+  }
+}
+function renderMenu() {
+  const n = Math.min(SV.unlocked, LV.length);
+  $('number').textContent =
+    SV.unlocked > LV.length ? 'Все уровни пройдены' : 'Уровень ' + String(n).padStart(2, '0') + ' / 15';
+  $('place').textContent = LV[n - 1].name;
+  $('m-coins').textContent = $('l-coins').textContent = SV.coins;
+  $('stash').classList.toggle('new', SV.boxes > 0 || day() > SV.claim);
+  $('waves').setAttribute('d', SV.sound ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m-6 0 6-6');
+  $('sound').setAttribute('aria-pressed', String(SV.sound));
+  $('run').disabled = !ready;
+  if (ready) $('run').textContent = '▶  БЕЖАТЬ';
+  $('lv').innerHTML = LV.map((l, i) => {
+    const done = SV.best[i] != null;
+    return `<button data-i="${i}" ${ready && i < SV.unlocked ? '' : 'disabled'} class="${done ? 'done' : ''}"><b>${String(i + 1).padStart(2, '0')}</b>${l.name}${done ? `<small>★ ${SV.best[i]}</small>` : ''}</button>`;
+  }).join('');
+}
+$('run').onclick = () => start(Math.min(SV.unlocked, LV.length) - 1);
+$('sound').onclick = () => {
+  SV.sound = !SV.sound;
+  save();
+  renderMenu();
+  sound('coin');
+};
+$('stash').onclick = () => show('loot');
+$('levels-btn').onclick = () => show('levels');
+document.querySelectorAll('.home').forEach((button) => (button.onclick = () => show('menu')));
+$('lv').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (b && !b.disabled) start(+b.dataset.i);
+};
+$('arm-btn').onclick = () => {
+  aw = wById(SV.weapon);
+  as = sById(skinOf(aw.id));
+  show('armory');
+};
+$('back').onclick = () => show('menu');
+let aw = WEAP[0],
+  as = SKINS[0];
+function renderArm() {
+  $('a-coins').textContent = SV.coins;
+  const own = SV.weapons.includes(aw.id),
+    eq = SV.weapon === aw.id,
+    ownS = skinsOf(aw.id).includes(as.id),
+    wear = skinOf(aw.id) === as.id;
+  $('wname').textContent = aw.name;
+  $('wskin').textContent = 'скин: ' + as.name;
+  $('stats').innerHTML = [
+    ['Урон', aw.damage / 6],
+    ['Скорострельность', aw.rate / 8],
+    ['Патронов', aw.mag / 30],
+    ['Дальность', aw.range / 60],
+  ]
+    .map(([n, v]) => `<div class="stat">${n}<i><u style="width:${cl(v) * 100}%"></u></i></div>`)
+    .join('');
+  const wb = $('wbuy');
+  wb.textContent = eq
+    ? 'В руках'
+    : own
+      ? 'Взять в руки'
+      : SV.coins >= aw.price
+        ? `Купить за ${aw.price}`
+        : `Нужно ${aw.price} монет`;
+  wb.disabled = eq || (!own && SV.coins < aw.price);
+  wb.className = 'btn' + (own ? '' : ' main');
+  const sb = $('sbuy');
+  sb.textContent = !own
+    ? 'Сначала купи оружие'
+    : wear
+      ? 'Надет'
+      : ownS
+        ? 'Надеть скин'
+        : SV.coins >= as.price
+          ? `Купить скин за ${as.price}`
+          : `Нужно ${as.price} монет`;
+  sb.disabled = !own || wear || (!ownS && SV.coins < as.price);
+  sb.className = 'btn' + (ownS ? '' : ' main');
+  $('wlist').innerHTML = WEAP.map(
+    (w, i) =>
+      `<button class="card ${w.id === aw.id ? 'sel' : ''}" data-w="${i}"><canvas></canvas><b>${w.name}</b><em class="${SV.weapons.includes(w.id) ? 'own' : ''}">${SV.weapons.includes(w.id) ? (SV.weapon === w.id ? 'в руках' : 'куплено') : w.price + ' монет'}</em></button>`,
+  ).join('');
+  $('slist').innerHTML = SKINS.map(
+    (s, i) =>
+      `<button class="card ${s.id === as.id ? 'sel' : ''}" data-s="${i}"><canvas></canvas><b>${s.name}</b><em>${skinOf(aw.id) === s.id ? 'надет' : skinsOf(aw.id).includes(s.id) ? 'куплен' : s.price + ' монет'}</em></button>`,
+  ).join('');
+  requestAnimationFrame(() => {
+    gunCanvas($('prev'), aw, as);
+    $('wlist')
+      .querySelectorAll('canvas')
+      .forEach((c, i) => gunCanvas(c, WEAP[i], sById(skinOf(WEAP[i].id))));
+    $('slist')
+      .querySelectorAll('canvas')
+      .forEach((c, i) => gunCanvas(c, aw, SKINS[i]));
+  });
+}
+$('wlist').onclick = (e) => {
+  const b = e.target.closest('[data-w]');
+  if (!b) return;
+  aw = WEAP[+b.dataset.w];
+  as = sById(skinOf(aw.id));
+  renderArm();
+};
+$('slist').onclick = (e) => {
+  const b = e.target.closest('[data-s]');
+  if (!b) return;
+  as = SKINS[+b.dataset.s];
+  renderArm();
+};
+$('wbuy').onclick = () => {
+  if (!SV.weapons.includes(aw.id)) {
+    if (SV.coins < aw.price) return;
+    SV.coins -= aw.price;
+    SV.weapons.push(aw.id);
+    vib(40);
+  }
+  SV.weapon = aw.id;
+  save();
+  renderArm();
+};
+$('sbuy').onclick = () => {
+  if (!SV.weapons.includes(aw.id)) return;
+  const l = skinsOf(aw.id);
+  if (!l.includes(as.id)) {
+    if (SV.coins < as.price) return;
+    SV.coins -= as.price;
+    SV.skins[aw.id] = [...l, as.id];
+    vib(40);
+  }
+  SV.skin[aw.id] = as.id;
+  save();
+  renderArm();
+};
+
+function start(i) {
+  const w = wById(SV.weapon);
+  game = new Game(LV[i], false, w);
+  paused = false;
+  ended = false;
+  shownEnd = '';
+  fireOn(false);
+  $('gunbox').hidden = false;
+  show('game');
+  $('panel').hidden = true;
+  $('lname').textContent = `${i + 1}. ${LV[i].name}`;
+  $('hint').hidden = i !== 0;
+  requestAnimationFrame(() => gunCanvas($('gunc'), w, sById(skinOf(w.id))));
+}
+function onEnd() {
+  if (ended) return;
+  ended = true;
+  const g = game;
+  SV.coins += g.coins;
+  if (g.state === 'win') {
+    SV.boxes++;
+    const i = g.lv.index;
+    SV.unlocked = Math.max(SV.unlocked, i + 2);
+    if (SV.best[i] == null || g.coins > SV.best[i]) SV.best[i] = g.coins;
+  } else {
+    vib([60, 40, 120]);
+    sound('hit');
+  }
+  save();
+  wind();
+}
+function panel(title, color, lines, btns) {
+  $('panel').hidden = false;
+  $('ptitle').textContent = title;
+  $('ptitle').style.color = color;
+  $('plines').innerHTML = lines.join('<br>');
+  $('pbtns').innerHTML = btns
+    .map(([t, , m], i) => `<button class="btn ${m ? 'main' : ''}" data-b="${i}">${t}</button>`)
+    .join('');
+  $('pbtns').onclick = (e) => {
+    const b = e.target.closest('[data-b]');
+    if (b) btns[+b.dataset.b][1]();
+  };
+}
+const toMenu = () => {
+  game = null;
+  $('panel').hidden = true;
+  show('menu');
+};
+function doPause() {
+  if (!game || game.state !== 'run' || paused) return;
+  paused = true;
+  ps = null;
+  fireOn(false);
+  wind();
+  panel(
+    'ПАУЗА',
+    '#fff',
+    [],
+    [
+      [
+        'Продолжить',
+        () => {
+          paused = false;
+          wind();
+          $('panel').hidden = true;
+        },
+        1,
+      ],
+      ['Заново', () => start(game.lv.index)],
+      ['В меню', toMenu],
+    ],
+  );
+}
+$('pause').onclick = doPause;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) doPause();
+});
+
+/* ================= УПРАВЛЕНИЕ ================= */
+let ps = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (scr !== 'game' || paused || ps) return;
+  cv.setPointerCapture(e.pointerId);
+  ps = { x: e.clientX, y: e.clientY, fired: false, id: e.pointerId };
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!ps || ps.fired || e.pointerId !== ps.id) return;
+  const dx = e.clientX - ps.x;
+  if (Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(e.clientY - ps.y)) {
+    ps.fired = true;
+    game && !paused && game.move(dx > 0 ? 1 : -1);
+  }
+});
+cv.addEventListener('pointerup', (e) => {
+  if (!ps || e.pointerId !== ps.id) return;
+  if (!ps.fired && game && !paused && Math.hypot(e.clientX - ps.x, e.clientY - ps.y) < 22) shoot();
+  ps = null;
+});
+cv.addEventListener('pointercancel', () => (ps = null));
+const fire = $('fire'),
+  fireOn = (v) => {
+    if (game) game.trigger = v && !paused;
+    fire.classList.toggle('on', !!(game && game.trigger));
+  };
+fire.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  try {
+    fire.setPointerCapture(e.pointerId);
+  } catch (_) {}
+  shoot();
+  fireOn(true);
+});
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  fire.addEventListener(n, () => fireOn(false));
+fire.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => {
+  if (scr !== 'game' || !game || game.state !== 'run') return;
+  if (e.code === 'Escape') {
+    paused ? ((paused = false), wind(), ($('panel').hidden = true)) : doPause();
+    return;
+  }
+  if (paused) return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    if (!e.repeat) game.move(-1);
+    e.preventDefault();
+  }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+    if (!e.repeat) game.move(1);
+    e.preventDefault();
+  }
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    fireOn(true);
+    e.preventDefault();
+  }
+});
+addEventListener('keyup', (e) => {
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') fireOn(false);
+});
+
+/* ================= ЦИКЛ ================= */
+let last = 0,
+  shownEnd = '';
+function loop(n) {
+  const dt = Math.min(0.05, (n - last) / 1000 || 0);
+  last = n;
+  if (scr === 'game' && game && !paused) {
+    const a = game.lastShot,
+      b = game.coins;
+    game.update(dt);
+    if (a !== game.lastShot) sound('shot');
+    if (b !== game.coins) sound('coin');
+    const g = game;
+    if (g.state === 'dead' && g.endT < 0.8) scream(g.endT, W, H);
+    else world(g, W, H);
+    $('g-coins').textContent = g.coins;
+    $('baru').style.width = cl(g.dist / g.lv.length) * 100 + '%';
+    $('ammo').textContent = g.reload > 0 ? g.reload.toFixed(1) + ' с' : `${g.ammo} / ${g.weapon.mag}`;
+    $('ammo').style.color = g.reload > 0 ? '#ff8a6a' : '#fff';
+    $('beg').hidden = !(g.state === 'run' && g.t < 1.4);
+    if (g.t > 4) $('hint').hidden = true;
+    const run = g.state === 'run';
+    $('fire').hidden = $('gunbox').hidden = !run;
+    const key = g.state + (g.state === 'dead' ? g.endT >= 0.8 : g.endT > 0.5);
+    if (key !== shownEnd) {
+      shownEnd = key;
+      const i = g.lv.index;
+      if (g.state === 'dead' && g.endT >= 0.8)
+        panel(
+          'ТЕБЯ СОЖРАЛИ',
+          '#e02020',
+          [
+            `Пробежал ${Math.round(g.dist)} из ${g.lv.length} м`,
+            `Убито зомби: ${g.kills} · монет: ${g.coins}`,
+          ],
+          [
+            ['Ещё раз', () => start(i), 1],
+            ['В меню', toMenu],
+          ],
+        );
+      if (g.state === 'win' && g.endT > 0.5)
+        panel(
+          i === LV.length - 1 ? 'ТЫ ДОМА' : 'ВЫБРАЛСЯ',
+          '#ffd98a',
+          [`Убито зомби: ${g.kills}`, `Монет за уровень: ${g.coins}`],
+          [
+            ...(i < LV.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
+            [
+              '+1 сундук · В тайник',
+              () => {
+                toMenu();
+                show('loot');
+              },
+            ],
+            ['Заново', () => start(i)],
+            ['В меню', toMenu],
+          ],
+        );
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+addEventListener('resize', () => {
+  if (scr === 'armory') renderArm();
+  if (scr === 'game') gunCanvas($('gunc'), game.weapon, sById(skinOf(game.weapon.id)));
+});
+show('menu');
+loadArt()
+  .then(() => {
+    ready = true;
+    renderMenu();
+    requestAnimationFrame(loop);
+  })
+  .catch(() => {
+    $('run').textContent = 'Повторить загрузку';
+    $('run').disabled = false;
+    $('run').onclick = () => location.reload();
+  });
+window.__z = {
+  get game() {
+    return game;
+  },
+  start,
+  show,
+  SV,
+  LV,
+  world: (g) => world(g, W, H),
+};

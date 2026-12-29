@@ -241,7 +241,7 @@ class Game {
       const z = this.next;
       if (R() < lv.babka) {
         const l = Math.floor(R() * 3);
-        this.things.push(this.zombie(z, l, 'babka', 1, 3 + Math.floor(lv.index / 5)));
+        this.things.push(this.zombie(z, l, 'babka', 1.6 * (0.8 + R() * 0.4), 3 + Math.floor(lv.index / 5)));
         this.coinsAt(z, [l]);
       } else {
         const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);
@@ -252,7 +252,7 @@ class Game {
               z + R() * 2,
               l,
               f ? 'runner' : 'walker',
-              f ? 2.6 : 0.8,
+              (f ? 4.0 : 0.5) * (0.8 + R() * 0.4),
               f ? 1 + Math.floor(lv.index / 7) : 2 + Math.floor(lv.index / 5),
             ),
           );

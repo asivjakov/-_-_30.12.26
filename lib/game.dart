@@ -172,7 +172,7 @@ class Game {
       final z = _nextRow;
       if (rnd.nextDouble() < lv.babka) {
         final l = rnd.nextInt(3);
-        things.add(Thing.zombie(z, l, ZType.babka, 1.6 * (0.8 + rnd.nextDouble() * 0.4), rnd.nextDouble(), 3 + lv.index ~/ 5));
+        things.add(Thing.zombie(z, l, ZType.babka, 4 * (0.7 + rnd.nextDouble() * 0.6), rnd.nextDouble(), 3 + lv.index ~/ 5));
         _coins(z, [l]);
       } else {
         final lanes = [0, 1, 2]..shuffle(rnd);
@@ -180,7 +180,7 @@ class Game {
         for (final l in used) {
           final fast = rnd.nextDouble() < lv.runner;
           things.add(Thing.zombie(z + rnd.nextDouble() * 2, l,
-              fast ? ZType.runner : ZType.walker, (fast ? 4.0 : 0.5) * (0.8 + rnd.nextDouble() * 0.4), rnd.nextDouble(),
+              fast ? ZType.runner : ZType.walker, fast ? 8 * (0.75 + rnd.nextDouble() * 0.5) : 1.5 * (0.6 + rnd.nextDouble() * 0.8), rnd.nextDouble(),
               fast ? 1 + lv.index ~/ 7 : 2 + lv.index ~/ 5));
         }
         _coins(z, used);

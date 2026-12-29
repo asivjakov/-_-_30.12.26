@@ -102,3 +102,41 @@ test('Each weapon gains ammo, faster reload and a shorter shot interval after re
     assert.equal(loaded.run('g.ammo===g.weapon.mag-1'), true);
   }
 });
+test('Each gait uses 12 cells, loops, and stays in bounds across different refresh rates', () => {
+  const canvas = {
+    clientWidth: 390,
+    clientHeight: 844,
+    getContext: () => ({ setTransform() {} }),
+    addEventListener() {},
+  };
+  const scope = vm.createContext({
+    document: { getElementById: () => canvas, createElement: () => canvas },
+    devicePixelRatio: 2,
+    addEventListener() {},
+  });
+  for (const file of ['engine.js', 'scene.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
+  }
+  const run = (source) => vm.runInContext(source, scope);
+  for (const gait of ['hero', 'runner', 'walker', 'babka', 'fat']) {
+    const sheet = run('gaits.' + gait + '.sheet');
+    assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', sheet + '.webp')));
+    const poses = run('Array.from({length:12},(_,i)=>pose(gaits.' + gait + ',(i+.5)/12))');
+    assert.deepEqual(
+      [...poses].sort((a, b) => a - b),
+      Array.from({ length: 12 }, (_, i) => i),
+    );
+    for (const fps of [30, 60, 120]) {
+      const frames = run(
+        'Array.from({length:1+2*' + fps + '},(_,i)=>pose(gaits.' + gait + ',i/' + fps + '))',
+      );
+      assert.equal(frames[0], frames.at(-1));
+      assert.ok(frames.every((n) => n >= 0 && n < 12));
+    }
+  }
+  assert.ok(
+    run(
+      "[['walker',.9,2.1],['runner',6,10],['babka',2.8,5.2],['fat',.3,.8]].every(([type,a,b])=>enemyCycle({type,v:a,seed:0},1)<enemyCycle({type,v:b,seed:0},1))",
+    ),
+  );
+});

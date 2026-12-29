@@ -16,7 +16,7 @@ resize();
 addEventListener('resize', resize);
 async function loadArt() {
   await Promise.all(
-    ['alley', 'zombie', 'runner', 'babka', 'sprinter'].map(async (name) => {
+    ['alley', 'zombie', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp';
       await img.decode();
@@ -128,9 +128,106 @@ function line(x, y, u, v, c, width) {
   ctx.strokeStyle = c;
   ctx.stroke();
 }
+// Most atlases are 6 × 2. The two-lane enemy uses 4 × 3. Order by footfall, not just by cell:
+// the high knee of the next stride comes before the opposite heel lands.
+const gaits = {
+  fat: { sheet: 'heavy', columns: 4, order: [0, 1, 6, 2, 3, 4, 5, 11, 10, 7, 8, 9] },
+  hero: { sheet: 'hero', order: [1, 2, 3, 11, 4, 5, 6, 7, 8, 9, 0, 10] },
+  walker: { sheet: 'walker', order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  runner: { sheet: 'dash', order: [0, 1, 2, 3, 10, 11, 6, 7, 8, 9, 4, 5] },
+  babka: { sheet: 'granny', order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+};
+const tau = Math.PI * 2;
+function pose(gait, cycle) {
+  return gait.order[Math.floor((cycle - Math.floor(cycle)) * gait.order.length)];
+}
+function drawPose(gait, index, h, width = (h * 2) / 3) {
+  const img = art[gait.sheet];
+  const columns = gait.columns ?? 6,
+    w = img.width / columns,
+    row = (img.height * columns) / gait.order.length;
+  // Slight inset keeps adjacent cells out of the bilinear filter at small sizes.
+  ctx.drawImage(
+    img,
+    (index % columns) * w + 1,
+    Math.floor(index / columns) * row + 1,
+    w - 2,
+    row - 2,
+    -width * (gait === gaits.fat ? 0.5 : 0.548),
+    -h,
+    width,
+    h,
+  );
+}
+function enemyCycle(th, time) {
+  // Cadence follows the actual speed roll but stays readable at its extremes.
+  let hz;
+  switch (th.type) {
+    case 'fat':
+      hz = cl(0.42 + th.v * 0.4, 0.5, 0.75);
+      break;
+    case 'runner':
+      hz = cl(1.05 + th.v * 0.12, 1.48, 2.25);
+      break;
+    case 'babka':
+      hz = cl(0.68 + th.v * 0.16, 0.85, 1.55);
+      break;
+    default:
+      hz = cl(0.48 + th.v * 0.32, 0.6, 1.18);
+  }
+  return th.seed + time * hz;
+}
+function drawEnemy(th, t, h, width) {
+  const gait = gaits[th.type],
+    death = cl(th.dieT / 0.5);
+  const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
+  const index = pose(gait, cycle);
+  const sway = Math.sin(cycle * tau),
+    turn = (th.tx - th.x) / 1.8;
+  const limp = th.type === 'walker' ? 0.028 : th.type === 'babka' ? 0.04 : 0.014;
+  ctx.globalAlpha *= 1 - death;
+  disc(0, 0, width * (th.fat ? 0.45 : 0.33), h * 0.034, '#0009');
+  ctx.translate(
+    h * limp * sway * 0.45,
+    h * (0.018 - 0.009 * Math.cos(2 * tau * cycle) + th.hitT * 0.12),
+  );
+  ctx.rotate(limp * sway + turn * 0.18 + death * 1.2);
+  // Mirror the second half of the heavy gait so the other boot leads.
+  const reverse = th.fat && cycle % 1 >= 0.5;
+  if (th.seed > 0.5 !== reverse) ctx.scale(-1, 1);
+  drawPose(gait, index, h, width);
+  if (th.hitT > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha *= 0.75;
+    drawPose(gait, index, h, width);
+  }
+}
+
+// Reuse the equipped weapon artwork instead of constructing paths on every step.
+const handGun = document.createElement('canvas');
+handGun.width = 144;
+handGun.height = 80;
+let cachedGun, cachedFinish;
+function drawHeldGun(weapon, unit, recoil) {
+  const skin = sById(skinOf(weapon.id));
+  if (cachedGun !== weapon || cachedFinish !== skin) {
+    const c = handGun.getContext('2d');
+    c.clearRect(0, 0, 144, 80);
+    drawGun(c, 2, 2, 140, 76, weapon, skin);
+    cachedGun = weapon;
+    cachedFinish = skin;
+  }
+  const width = unit * (weapon.kind === 'pistol' ? 0.13 : 0.245);
+  ctx.rotate(-0.8 - 0.13 * recoil);
+  ctx.drawImage(handGun, -width * 0.4, -width * 0.28, width, (width * 80) / 144);
+}
+const drawOrder = [];
+const farFirst = (a, b) => b.wz - a.wz;
+
 function world(g) {
-  const stride = g.dist * 1.25,
-    bob = Math.sin(stride * 2) * 0.004,
+  const cycle = (g.t - g.endT) * cl(1.36 + g.lv.speed * 0.04, 1.7, 2.25),
+    stride = cycle * tau,
+    bob = Math.cos(stride * 2) * 0.0026,
     lane = g.px / 1.8;
   ctx.clearRect(0, 0, W, H);
   if (drawYard) drawYard(g.dist * 0.38, lane, bob);
@@ -152,9 +249,13 @@ function world(g) {
     const d = depth(g.lv.length - g.dist + PZ);
     line(xAt(-3, d), yAt(d), xAt(3, d), yAt(d), '#ffedac', d * 6);
   }
-  for (const th of [...g.things].sort((a, b) => b.wz - a.wz)) {
+  drawOrder.length = 0;
+  for (const th of g.things) {
     const z = th.wz - g.dist;
-    if (th.taken || z < 0.4) continue;
+    if (!th.taken && z >= 0.4 && z < 76 && !(th.dieT >= 0.5)) drawOrder.push(th);
+  }
+  for (const th of drawOrder.sort(farFirst)) {
+    const z = th.wz - g.dist;
     const d = depth(z),
       x = xAt(th.x, d),
       y = yAt(d);
@@ -174,47 +275,33 @@ function world(g) {
       ctx.textBaseline = 'middle';
       ctx.fillText('★', 0, 0);
     } else {
-      const img = th.type === 'babka' ? art.babka : th.type === 'runner' ? art.sprinter : art.zombie;
-      const death = cl(th.dieT / 0.5),
-        h = unit * d * (th.fat ? 1.5 : 1.19),
-        fw = th.fat ? W * 0.62 * d : (h * 2) / 3; // толстый на два ряда
-      const beat = g.t * (th.type === 'runner' ? 19 : th.fat ? 5 : 10) + th.seed * 6;
-      ctx.globalAlpha *= 1 - death;
-      disc(0, 0, th.fat ? fw * 0.45 : h * 0.26, h * 0.04, '#0009');
-      ctx.rotate((th.fat ? 0.025 : 0.045) * Math.sin(th.fat ? beat * 0.5 : beat) + death * 1.2);
-      ctx.scale(th.seed > 0.5 ? -1 : 1, 1);
-      ctx.drawImage(img, -fw / 2, -h + h * 0.02 * Math.cos(beat * 2), fw, h);
-      if (th.hitT > 0) {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha *= 0.75;
-        ctx.drawImage(img, -fw / 2, -h + h * 0.02 * Math.cos(beat * 2), fw, h);
-      }
+      const h = unit * d * (th.fat ? 1.5 : 1.19);
+      drawEnemy(th, g.t, h, th.fat ? W * 0.62 * d : (h * 2) / 3);
     }
     ctx.restore();
   }
   const px = xAt(g.px, 1),
-    py = yAt(1),
-    frame = Math.floor((stride * 2) / Math.PI) % 4,
-    sw = art.runner.width / 4;
-  const left = px - unit * 0.28 + Math.sin(stride) * unit * 0.018,
-    top = py - unit - unit * 0.024 * Math.abs(Math.sin(stride * 2));
-  disc(px, py, unit * 0.22, unit * 0.045, '#0009');
-  ctx.drawImage(art.runner, sw * frame, 0, sw, art.runner.height, left, top, unit * 0.5, unit);
-  const mx = left + unit * (frame === 0 ? 0.45 : 0.417),
-    my = top + unit * 0.12;
+    py = yAt(1);
+  const frame = pose(gaits.hero, cycle);
+  const lean = cl((laneX(g.lane) - g.px) / 1.8, -1, 1) * 0.15;
+  const recoil = cl(1 - (g.t - g.lastShot) * 8);
+  const swing = Math.sin(stride) * unit * 0.011;
+  const lift = unit * (0.018 + 0.009 * Math.cos(2 * stride));
+  const pivotX = px + swing,
+    pivotY = py + lift;
+  disc(px, py, unit * 0.195, unit * 0.035, '#0009');
   ctx.save();
-  ctx.translate(mx, my);
-  ctx.rotate(-0.8);
-  drawGun(
-    ctx,
-    -unit * 0.06,
-    -unit * 0.036,
-    unit * (g.weapon.kind === 'pistol' ? 0.13 : 0.26),
-    unit * 0.13,
-    g.weapon,
-    sById(skinOf(g.weapon.id)),
-  );
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(lean);
+  drawPose(gaits.hero, frame, unit);
+  // Anchor the weapon and tracers to the right hand in the same local space.
+  const handX = unit * 0.185,
+    handY = unit * (-0.88 - 0.022 * recoil);
+  ctx.translate(handX, handY);
+  drawHeldGun(g.weapon, unit, recoil);
   ctx.restore();
+  const mx = pivotX + handX * Math.cos(lean) - handY * Math.sin(lean),
+    my = pivotY + handX * Math.sin(lean) + handY * Math.cos(lean);
   for (const tr of g.tracers) {
     const d = depth(tr.z);
     line(mx, my, xAt(tr.x, d), yAt(d) - unit * d * 0.6, '#ffe693', 1.8);
@@ -232,16 +319,17 @@ function world(g) {
     ctx.fillStyle = pulse;
     ctx.fillRect(0, 0, W, H);
   }
+  ctx.beginPath();
   for (let i = 1; i <= 88; i++) {
-    const f = ((i % 7) + 2) / 9;
-    disc(
-      ((i * 0.618 + g.t * 0.016 + Math.sin(g.t + i) * 0.017) % 1) * W,
-      ((i * 0.371 + g.t * 0.15 * f) % 1) * H,
-      f * 1.5,
-      f * 1.5,
-      '#fff6',
-    );
+    const f = ((i % 7) + 2) / 9,
+      r = f * 1.5;
+    const x = ((i * 0.618 + g.t * 0.016 + Math.sin(g.t + i) * 0.017) % 1) * W;
+    const y = ((i * 0.371 + g.t * 0.15 * f) % 1) * H;
+    ctx.moveTo(x + r, y);
+    ctx.arc(x, y, r, 0, tau);
   }
+  ctx.fillStyle = '#fff6';
+  ctx.fill();
 }
 function scream(t, w, h) {
   ctx.fillStyle = '#200306';

@@ -80,11 +80,61 @@ $('lv').onclick = (e) => {
 $('arm-btn').onclick = () => {
   aw = wById(SV.weapon);
   as = sById(skinOf(aw.id));
+  selectSection('weapons');
   show('armory');
+  $('arm').scrollTop = 0;
 };
 $('back').onclick = () => show('menu');
 let aw = WEAP[0],
   as = SKINS[0];
+function selectSection(section) {
+  for (const button of $('arm-tabs').children) {
+    const active = button.dataset.section === section;
+    $(button.dataset.section).hidden = !active;
+    button.setAttribute('aria-pressed', String(active));
+  }
+}
+$('arm-tabs').onclick = (e) => {
+  const section = e.target.dataset.section;
+  if (!section) return;
+  selectSection(section);
+  renderArm();
+};
+const modNames = { mag: 'Магазин', reload: 'Перезарядка', cooldown: 'Между выстрелами' };
+function modValue(w, key) {
+  if (key === 'mag') return String(w.mag);
+  const seconds = key === 'reload' ? w.reload : 1 / w.rate;
+  return Number(seconds.toFixed(3)).toString().replace('.', ',') + ' с';
+}
+function renderMods(stats, own) {
+  $('mods').innerHTML = upgradeTypes
+    .map((key) => {
+      const level = upgradeLevel(aw.id, key),
+        price = upgradePrices[level];
+      const current = modValue(stats, key);
+      const next = price ? ' → <strong>' + modValue(weaponStats(aw, key), key) + '</strong>' : '';
+      return `<div class="mod">
+ <div><b>${modNames[key]}</b><span>${current}${next}</span>
+ <div class="ranks" aria-label="Уровень ${level} из ${upgradePrices.length}">${upgradePrices.map((_, i) => '<i class="' + (i < level ? 'filled' : '') + '"></i>').join('')}</div></div>
+ <button data-upgrade="${key}" aria-label="${modNames[key]} · ${price ? price + ' монет' : 'Максимум'}" ${!own || !price || SV.coins < price ? 'disabled' : ''}>${price ? '<span class="star">★</span>' + price : 'МАКС'}</button>
+ </div>`;
+    })
+    .join('');
+  $('mod-note').textContent = own
+    ? 'Нажми на цену, чтобы улучшить выбранное оружие.'
+    : 'Сначала купи это оружие.';
+}
+$('mods').onclick = (e) => {
+  const button = e.target.closest('[data-upgrade]');
+  if (!button || button.disabled) return;
+  const key = button.dataset.upgrade;
+  if (!buyUpgrade(aw.id, key)) return;
+  sound('coin');
+  vib(35);
+  renderArm();
+  $('mod-note').textContent =
+    modNames[key] + ' · уровень ' + upgradeLevel(aw.id, key) + ' из ' + upgradePrices.length;
+};
 function renderArm() {
   $('a-coins').textContent = SV.coins;
   const own = SV.weapons.includes(aw.id),
@@ -93,13 +143,15 @@ function renderArm() {
     wear = skinOf(aw.id) === as.id;
   $('wname').textContent = aw.name;
   $('wskin').textContent = 'скин: ' + as.name;
+  const stats = weaponStats(aw);
+  renderMods(stats, own);
   $('stats').innerHTML = [
-    ['Урон', aw.damage / 6],
-    ['Скорострельность', aw.rate / 8],
-    ['Патронов', aw.mag / 30],
-    ['Дальность', aw.range / 60],
+    ['Урон', stats.damage],
+    ['Выстр./с', Number(stats.rate.toFixed(2)).toString().replace('.', ',')],
+    ['Патроны', stats.mag],
+    ['Дальность', stats.range + ' м'],
   ]
-    .map(([n, v]) => `<div class="stat">${n}<i><u style="width:${cl(v) * 100}%"></u></i></div>`)
+    .map(([label, value]) => `<div><b>${value}</b>${label}</div>`)
     .join('');
   const wb = $('wbuy');
   wb.textContent = eq
@@ -133,12 +185,14 @@ function renderArm() {
   ).join('');
   requestAnimationFrame(() => {
     gunCanvas($('prev'), aw, as);
-    $('wlist')
-      .querySelectorAll('canvas')
-      .forEach((c, i) => gunCanvas(c, WEAP[i], sById(skinOf(WEAP[i].id))));
-    $('slist')
-      .querySelectorAll('canvas')
-      .forEach((c, i) => gunCanvas(c, aw, SKINS[i]));
+    if (!$('weapons').hidden)
+      $('wlist')
+        .querySelectorAll('canvas')
+        .forEach((c, i) => gunCanvas(c, WEAP[i], sById(skinOf(WEAP[i].id))));
+    if (!$('finishes').hidden)
+      $('slist')
+        .querySelectorAll('canvas')
+        .forEach((c, i) => gunCanvas(c, aw, SKINS[i]));
   });
 }
 $('wlist').onclick = (e) => {

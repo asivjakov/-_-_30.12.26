@@ -81,12 +81,20 @@
           <div class="sub" id="wskin"></div>
           <div id="stats"></div>
           <div class="ctr"><button class="btn" id="wbuy"></button></div>
-          <div id="wlist"></div>
-          <h3>Скины</h3>
-          <div class="sub">Только внешний вид, на урон не влияют</div>
-          <br />
-          <div id="slist"></div>
-          <div class="ctr"><button class="btn" id="sbuy"></button></div>
+          <nav id="arm-tabs" aria-label="Разделы оружейной">
+            <button data-section="weapons" aria-pressed="true">Оружие</button>
+            <button data-section="upgrades" aria-pressed="false">Улучшения</button>
+            <button data-section="finishes" aria-pressed="false">Скины</button>
+          </nav>
+          <div id="weapons"><div id="wlist"></div></div>
+          <section id="upgrades" hidden>
+            <div id="mods"></div>
+            <p id="mod-note" role="status"></p>
+          </section>
+          <section id="finishes" hidden>
+            <div id="slist"></div>
+            <div class="ctr"><button class="btn" id="sbuy"></button></div>
+          </section>
         </div>
       </div>
       <div id="game" hidden>

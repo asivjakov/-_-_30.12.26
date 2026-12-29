@@ -65,3 +65,40 @@ test('All levels and weapon configurations can start and reload', () => {
     true,
   );
 });
+test('Upgrades require ownership, funds and a remaining rank', () => {
+  const m = model({ coins: 14 });
+  assert.equal(m.run("buyUpgrade('pistol','mag')"), false);
+  m.run('SV.coins=500');
+  assert.equal(m.run("buyUpgrade('rifle','mag')"), false);
+  assert.equal(m.run("buyUpgrade('pistol','damage')"), false);
+  assert.equal(m.run("upgradePrices.every(()=>buyUpgrade('pistol','mag'))"), true);
+  assert.equal(m.run("buyUpgrade('pistol','mag')"), false);
+  assert.equal(m.load().coins, 205);
+  const loaded = model(m.load());
+  assert.equal(loaded.run('new Game(LV[0]).ammo'), 14);
+  assert.equal(loaded.run("weaponStats(wById('rifle')).mag"), 5);
+  assert.equal(loaded.run('new Game(LV[0]).weapon.reload'), 1.2);
+});
+test('Each weapon gains ammo, faster reload and a shorter shot interval after reload of save', () => {
+  for (const id of ['pistol', 'sawn', 'smg', 'rifle', 'flare']) {
+    const m = model({ coins: 45, weapons: [id], weapon: id });
+    assert.equal(m.run('upgradeTypes.every(key=>buyUpgrade(SV.weapon,key))'), true);
+    assert.equal(m.load().coins, 0);
+    const loaded = model(m.load());
+    loaded.run('const base=wById(SV.weapon),g=new Game(LV[0],false,base);g.next=Infinity');
+    assert.equal(
+      loaded.run('g.ammo>base.mag && g.weapon.damage===base.damage && g.weapon.range===base.range'),
+      true,
+    );
+    loaded.run('g.shoot();g.shoot()');
+    assert.equal(loaded.run('g.ammo===g.weapon.mag-1 && g.cd<1/base.rate'), true);
+    loaded.run('g.update(g.cd+.001);g.shoot()');
+    assert.equal(loaded.run('g.ammo===g.weapon.mag-2'), true);
+    loaded.run('g.update(g.cd+.001);g.ammo=1;g.shoot()');
+    assert.equal(loaded.run('g.reload>0 && g.reload<base.reload'), true);
+    loaded.run('g.update(g.reload-.01);g.shoot()');
+    assert.equal(loaded.run('g.ammo'), 0);
+    loaded.run('g.update(.011);g.shoot()');
+    assert.equal(loaded.run('g.ammo===g.weapon.mag-1'), true);
+  }
+});

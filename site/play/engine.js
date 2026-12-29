@@ -28,11 +28,11 @@ const LV = [
   dark,
 }));
 const WEAP = [
-  ['pistol', 'Пистолет', 0, 1, 2.5, 8, 1.2, 32, 'pistol'],
+  ['pistol', 'Пистолет', 0, 1, 2.5, 4, 1.2, 32, 'pistol'],
   ['sawn', 'Обрез', 120, 3, 1.2, 2, 1.5, 20, 'shotgun'],
-  ['smg', 'Пистолет-пулемёт', 250, 1, 8, 30, 1.8, 36, 'smg'],
-  ['rifle', 'Автомат', 450, 2, 6, 30, 1.7, 55, 'rifle'],
-  ['flare', 'Ракетница', 700, 6, 0.9, 1, 1.0, 60, 'flare'],
+  ['smg', 'Пистолет-пулемёт', 250, 1, 8, 6, 1.8, 36, 'smg'],
+  ['rifle', 'Автомат', 450, 2, 6, 5, 1.7, 55, 'rifle'],
+  ['flare', 'Ракетница', 700, 6, 0.9, 2, 1.0, 60, 'flare'],
 ].map(([id, name, price, damage, rate, mag, reload, range, kind]) => ({
   id,
   name,
@@ -91,6 +91,35 @@ function save() {
 const skinsOf = (w) => SV.skins[w] || ['std'],
   skinOf = (w) => SV.skin[w] || 'std';
 
+const upgradePrices = [15, 30, 50, 80, 120];
+const magazineStep = { pistol: 2, sawn: 1, smg: 5, rifle: 5, flare: 1 };
+const upgradeTypes = ['mag', 'reload', 'cooldown'];
+function upgradeLevel(id, key) {
+  const n = SV.upgrades?.[id]?.[key];
+  return Number.isInteger(n) && n >= 0 && n <= upgradePrices.length ? n : 0;
+}
+function weaponStats(base, preview = null) {
+  const rank = (key) => upgradeLevel(base.id, key) + (preview === key ? 1 : 0);
+  return {
+    ...base,
+    mag: base.mag + rank('mag') * magazineStep[base.id],
+    reload: base.reload * (1 - 0.1 * rank('reload')),
+    rate: base.rate / (1 - 0.08 * rank('cooldown')),
+  };
+}
+function buyUpgrade(id, key) {
+  if (!SV.weapons.includes(id) || !upgradeTypes.includes(key)) return false;
+  const level = upgradeLevel(id, key),
+    price = upgradePrices[level];
+  if (price === undefined || SV.coins < price) return false;
+  SV.coins -= price;
+  SV.upgrades ??= {};
+  SV.upgrades[id] ??= {};
+  SV.upgrades[id][key] = level + 1;
+  save();
+  return true;
+}
+
 /* ================= УТИЛИТЫ ================= */
 const $ = (i) => document.getElementById(i);
 const hsh = (n) => {
@@ -111,7 +140,8 @@ const vib = (ms) => {
 /* ================= ЛОГИКА ================= */
 const PZ = 2.6;
 class Game {
-  constructor(lv, demo = false, weapon = WEAP[0]) {
+  constructor(lv, demo = false, baseWeapon = WEAP[0]) {
+    const weapon = weaponStats(baseWeapon);
     Object.assign(this, {
       lv,
       demo,
@@ -155,6 +185,8 @@ class Game {
       this.reload -= dt;
       if (this.reload <= 0) {
         this.reload = 0;
+        // A fresh magazine is ready even if the previous shot had a longer cooldown.
+        this.cd = 0;
         this.ammo = this.weapon.mag;
       }
     }
@@ -241,7 +273,9 @@ class Game {
       const z = this.next;
       if (R() < lv.babka) {
         const l = Math.floor(R() * 3);
-        this.things.push(this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5)));
+        this.things.push(
+          this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5)),
+        );
         this.coinsAt(z, [l]);
       } else {
         const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);

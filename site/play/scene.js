@@ -24,7 +24,6 @@ async function loadArt() {
       art[name] = img;
     }),
   ]);
-  measureSheets();
   try {
     drawYard = initYard();
   } catch (e) {
@@ -143,62 +142,11 @@ const tau = Math.PI * 2;
 function pose(gait, cycle) {
   return gait.order[Math.floor((cycle - Math.floor(cycle)) * gait.order.length)];
 }
-// Кадры в атласах нарисованы с небольшим сдвигом: персонаж «прыгает» между ними.
-// Один раз меряем каждый кадр (центр плеч и линию ступней) и выравниваем при рисовании.
-const shift = {};
-function measureSheets() {
-  for (const gait of Object.values(gaits)) {
-    const img = art[gait.sheet],
-      columns = gait.columns ?? 6,
-      rows = gait.order.length / columns,
-      cw = 96,
-      ch = Math.round((cw * img.height * columns) / (img.width * rows)),
-      c = document.createElement('canvas'),
-      x = c.getContext('2d', { willReadFrequently: true }),
-      list = [];
-    c.width = cw;
-    c.height = ch;
-    try {
-      for (let i = 0; i < gait.order.length; i++) {
-        x.clearRect(0, 0, cw, ch);
-        const w = img.width / columns,
-          hh = img.height / rows;
-        x.drawImage(img, (i % columns) * w, Math.floor(i / columns) * hh, w, hh, 0, 0, cw, ch);
-        const a = x.getImageData(0, 0, cw, ch).data;
-        let top = ch,
-          bottom = 0;
-        for (let y = 0; y < ch; y++)
-          for (let q = 0; q < cw; q++)
-            if (a[(y * cw + q) * 4 + 3] > 60) {
-              if (y < top) top = y;
-              bottom = y;
-            }
-        let sx = 0,
-          n = 0;
-        const band = top + (bottom - top) * 0.45;
-        for (let y = top; y < band; y++)
-          for (let q = 0; q < cw; q++)
-            if (a[(y * cw + q) * 4 + 3] > 60) {
-              sx += q;
-              n++;
-            }
-        list.push([n ? sx / n / cw : 0.5, bottom / ch]);
-      }
-      const mid = (k) => list.map((v) => v[k]).sort((p, q) => p - q)[list.length >> 1];
-      const mx = mid(0),
-        my = mid(1);
-      shift[gait.sheet] = list.map(([cx, by]) => [cx - mx, by - my]);
-    } catch (e) {
-      shift[gait.sheet] = null;
-    }
-  }
-}
 function drawPose(gait, index, h, width = (h * 2) / 3) {
   const img = art[gait.sheet];
   const columns = gait.columns ?? 6,
     w = img.width / columns,
-    row = (img.height * columns) / gait.order.length,
-    s = shift[gait.sheet]?.[index] || [0, 0];
+    row = (img.height * columns) / gait.order.length;
   // Slight inset keeps adjacent cells out of the bilinear filter at small sizes.
   ctx.drawImage(
     img,
@@ -206,27 +154,11 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.fat ? 0.5 : 0.548) - s[0] * width,
-    -h - s[1] * h,
+    -width * (gait === gaits.fat ? 0.5 : 0.548),
+    -h,
     width,
     h,
   );
-}
-// Плавный шаг: текущий кадр целиком, к концу кадра поверх проявляется следующий
-function drawStep(gait, cycle, h, width) {
-  const n = gait.order.length,
-    f = (cycle - Math.floor(cycle)) * n,
-    i = Math.floor(f),
-    a = f - i,
-    alpha = ctx.globalAlpha;
-  drawPose(gait, gait.order[i % n], h, width);
-  // смешиваем только в конце кадра: переход мягкий, но без «двойного» персонажа
-  const b = cl((a - 0.55) / 0.45);
-  if (b > 0.02) {
-    ctx.globalAlpha = alpha * b * b * (3 - 2 * b);
-    drawPose(gait, gait.order[(i + 1) % n], h, width);
-    ctx.globalAlpha = alpha;
-  }
 }
 function enemyCycle(th, time) {
   // Cadence follows the actual speed roll but stays readable at its extremes.
@@ -267,7 +199,7 @@ function drawEnemy(th, t, h, width) {
   // Mirror the second half of the heavy gait so the other boot leads.
   const reverse = th.fat && cycle % 1 >= 0.5;
   if (th.seed > 0.5 !== reverse) ctx.scale(-1, 1);
-  drawStep(gait, cycle, h, width);
+  drawPose(gait, index, h, width);
   if (th.hitT > 0) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha *= 0.75;
@@ -465,7 +397,7 @@ function world(g) {
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(lean);
-  drawStep(gaits.hero, cycle, unit);
+  drawPose(gaits.hero, frame, unit);
   // Anchor the weapon and tracers to the right hand in the same local space.
   const handX = unit * 0.185,
     handY = unit * (-0.88 - 0.022 * recoil);

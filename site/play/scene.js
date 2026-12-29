@@ -388,11 +388,11 @@ function world(g) {
     py = yAt(1);
   const frame = pose(gaits.hero, cycle);
   const lean = cl((laneX(g.lane) - g.px) / 1.8, -1, 1) * 0.15;
-  const recoil = cl(1 - (g.t - g.lastShot) * 8);
+  const recoil = 0; // отдачи нет: герой и оружие не дёргаются при выстреле
   const swing = Math.sin(stride) * unit * 0.011;
   const lift = unit * (0.018 + 0.009 * Math.cos(2 * stride));
   const pivotX = px + swing,
-    pivotY = py + lift + recoil * unit * 0.012;
+    pivotY = py + lift;
   disc(px, py, unit * 0.195, unit * 0.035, '#0009');
   ctx.save();
   ctx.translate(pivotX, pivotY);

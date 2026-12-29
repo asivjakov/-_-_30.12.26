@@ -38,6 +38,7 @@ function show(s) {
   $('stage').classList.toggle('running', s === 'game');
   wind();
   if (s === 'menu' || s === 'levels') renderMenu();
+  if (s === 'menu' && dailyCheck()) return;
   if (s === 'armory') renderArm();
   if (s === 'loot') {
     if (!spinning) {
@@ -413,24 +414,23 @@ function loop(n) {
             ['В меню', toMenu],
           ],
         );
-      if (g.state === 'win' && g.endT > 0.5)
-        panel(
-          i === LV.length - 1 ? 'ТЫ ДОМА' : 'ВЫБРАЛСЯ',
-          '#ffd98a',
-          [`Убито зомби: ${g.kills}`, `Монет за уровень: ${g.coins}`],
-          [
-            ...(i < LV.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
+      if (g.state === 'win' && g.endT > 0.5) {
+        const title = i === LV.length - 1 ? 'ТЫ ДОМА' : 'ВЫБРАЛСЯ';
+        // Сначала сундук за уровень, меню только после «Открыть» и «Дальше»
+        rewardFlow(title, `Убито зомби: ${g.kills} · монет: ${g.coins}`, () => {
+          show('game');
+          panel(
+            title,
+            '#ffd98a',
+            [`Убито зомби: ${g.kills}`, `Монет за уровень: ${g.coins}`],
             [
-              '+1 сундук · В тайник',
-              () => {
-                toMenu();
-                show('loot');
-              },
+              ...(i < LV.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
+              ['Заново', () => start(i)],
+              ['В меню', toMenu],
             ],
-            ['Заново', () => start(i)],
-            ['В меню', toMenu],
-          ],
-        );
+          );
+        });
+      }
     }
   }
 
@@ -445,6 +445,7 @@ loadArt()
   .then(() => {
     ready = true;
     renderMenu();
+    if (scr === 'menu') dailyCheck();
     if (scr === 'armory') renderArm();
     requestAnimationFrame(loop);
   })

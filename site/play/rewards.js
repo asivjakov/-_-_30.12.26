@@ -29,7 +29,27 @@ function drawPrize(pool) {
   save();
   return prize;
 }
-let spinning = false;
+let spinning = false,
+  rewardDone = null; // не null, пока идёт показ награды: сундук сразу, «Открыть», потом «Дальше»
+// Показать награду: сундуки открываются по одному, без выбора, потом done()
+function rewardFlow(title, sub, done) {
+  rewardDone = done;
+  $('loot').classList.add('reward');
+  $('rtitle').textContent = title;
+  $('rsub').textContent = sub;
+  show('loot');
+}
+// Ежедневный бонус забирается сам при входе в меню
+function dailyCheck() {
+  if (!ready || rewardDone || spinning) return false;
+  const t = day();
+  if (t <= SV.claim) return false;
+  const i = nextDay(t);
+  claim(t);
+  sound('coin');
+  rewardFlow('ДЕНЬ ' + (i + 1), 'Ежедневный бонус: +' + daily[i] + ' монет', () => show('menu'));
+  return true;
+}
 function renderLoot(result = '') {
   const t = day(),
     available = t > SV.claim,
@@ -52,12 +72,16 @@ function renderLoot(result = '') {
   $('claim').disabled = !available || spinning;
   $('claim').textContent = available ? 'Забрать бонус' : 'Бонус получен · До завтра';
   $('count').textContent = 'Сундуки   × ' + SV.boxes;
-  $('open').disabled = spinning || !SV.boxes;
+  $('open').disabled = spinning || (!SV.boxes && !rewardDone);
   $('open').textContent = spinning
     ? 'Открываем…'
     : SV.boxes
-      ? 'Открыть сундук'
-      : 'Пройди уровень за сундук';
+      ? rewardDone
+        ? 'Открыть'
+        : 'Открыть сундук'
+      : rewardDone
+        ? 'Дальше'
+        : 'Пройди уровень за сундук';
   $('info').classList.toggle('won', !!result);
   $('info').textContent =
     result ||
@@ -72,6 +96,13 @@ $('claim').onclick = () => {
   }
 };
 $('open').onclick = () => {
+  if (!spinning && !SV.boxes && rewardDone) {
+    const done = rewardDone;
+    rewardDone = null;
+    $('loot').classList.remove('reward');
+    done();
+    return;
+  }
   if (spinning || !SV.boxes) return;
   const pool = lockedSkins(),
     prize = drawPrize(pool);

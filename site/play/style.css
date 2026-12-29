@@ -1021,3 +1021,38 @@ hr {
     margin-block: 5px;
   }
 }
+
+/* Режим награды как в Clash Royale: сундук сразу, кнопка «Открыть», потом «Дальше» */
+#rhead {
+  display: none;
+  text-align: center;
+  margin: 8vh 0 18px;
+}
+#rtitle {
+  margin: 0;
+  font-size: 34px;
+  letter-spacing: 2px;
+  color: #ffd98a;
+}
+#loot #rsub {
+  margin: 8px 0 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+#loot.reward #rhead {
+  display: block;
+}
+#loot.reward .daily,
+#loot.reward header .home {
+  display: none;
+}
+#loot.reward header h2 {
+  visibility: hidden;
+}
+#loot.reward header {
+  justify-content: flex-end;
+}
+#loot.reward #chest {
+  transform: scale(1.35);
+  margin: 30px auto 34px;
+}

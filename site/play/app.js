@@ -445,6 +445,7 @@ loadArt()
   .then(() => {
     ready = true;
     renderMenu();
+    if (scr === 'armory') renderArm();
     requestAnimationFrame(loop);
   })
   .catch(() => {

@@ -140,3 +140,14 @@ test('Each gait uses 12 cells, loops, and stays in bounds across different refre
     ),
   );
 });
+test('Every weapon has a picture for every skin and a grip point', () => {
+  const scope = vm.createContext({ localStorage: { getItem: () => null }, document: {}, navigator: {} });
+  for (const file of ['engine.js', 'guns.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
+  }
+  const keys = vm.runInContext("WEAP.flatMap(w=>SKINS.map(s=>w.id+'_'+s.id)).join()", scope).split(',');
+  for (const key of keys) {
+    assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art/guns', key + '.webp')), key);
+  }
+  assert.equal(vm.runInContext('WEAP.every(w=>gunGrip[w.id]?.length===2)', scope), true);
+});

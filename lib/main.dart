@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 
 import 'save.dart';
 import 'screens.dart';
+import 'weapons.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await Save.init();
+  await loadGuns();
   runApp(const App());
 }
 

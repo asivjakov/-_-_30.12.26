@@ -15,14 +15,15 @@ function resize() {
 resize();
 addEventListener('resize', resize);
 async function loadArt() {
-  await Promise.all(
-    ['alley', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+  await Promise.all([
+    loadGuns(),
+    ...['alley', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp';
       await img.decode();
       art[name] = img;
     }),
-  );
+  ]);
   try {
     drawYard = initYard();
   } catch (e) {
@@ -205,21 +206,22 @@ function drawEnemy(th, t, h, width) {
 
 // Reuse the equipped weapon artwork instead of constructing paths on every step.
 const handGun = document.createElement('canvas');
-handGun.width = 144;
-handGun.height = 80;
+handGun.width = 192;
+handGun.height = 96;
 let cachedGun, cachedFinish;
 function drawHeldGun(weapon, unit, recoil) {
   const skin = sById(skinOf(weapon.id));
   if (cachedGun !== weapon || cachedFinish !== skin) {
     const c = handGun.getContext('2d');
-    c.clearRect(0, 0, 144, 80);
-    drawGun(c, 2, 2, 140, 76, weapon, skin);
+    c.clearRect(0, 0, 192, 96);
+    drawGun(c, 0, 0, 192, 96, weapon, skin);
     cachedGun = weapon;
     cachedFinish = skin;
   }
-  const width = unit * (weapon.kind === 'pistol' ? 0.13 : 0.245);
+  const width = unit * (weapon.kind === 'pistol' ? 0.15 : 0.28);
   ctx.rotate(-0.8 - 0.13 * recoil);
-  ctx.drawImage(handGun, -width * 0.4, -width * 0.28, width, (width * 80) / 144);
+  const [gripX, gripY] = gunGrip[weapon.id];
+  ctx.drawImage(handGun, -width * gripX, (-width / 2) * gripY, width, width / 2);
 }
 const drawOrder = [];
 const farFirst = (a, b) => b.wz - a.wz;

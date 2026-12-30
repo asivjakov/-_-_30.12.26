@@ -18,9 +18,9 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes), 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes), 'fence', 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (name === 'snow' ? 79 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -50,10 +50,10 @@ function initYard() {
     `
 precision highp float;
 uniform vec2 size;
-uniform float travel, horizon;
+uniform float travel, horizon, routeProgress;
 uniform float lane;
 uniform float bob;
-uniform sampler2D alley;
+uniform sampler2D alley, fence;
 
 // Project the snow and both walls onto a repeating stretch of alley.
 // Distance along the road is reciprocal to projected height below the horizon.
@@ -64,6 +64,35 @@ void main() {
     vec2 uv=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)/size;
     vec2 center=vec2(0.5,0.44);
     vec2 p=(uv-center)*vec2(.91,.97)+vec2(.025*lane,-bob);
+    if (horizon < 0.) {
+        // Winter: the skyline stays rigid. Only the ground and the perpendicular
+        // concrete panels are projected from the camera's travelled distance.
+        vec2 origin=vec2(.46,.47);
+        float skylineScale=mix(.95,.83,routeProgress);
+        vec3 view=texture2D(alley,origin+p*skylineScale).rgb;
+        float eye=.14*lane;
+        float floorZ=max(p.y,.001);
+        float b=tile(1./floorZ,1.96,2.4);
+        float crossRoad=(p.x/floorZ+eye)*.54;
+        vec2 roadUV=origin+vec2(crossRoad*b,b);
+        vec3 ground=texture2D(alley,roadUV).rgb;
+        float edge=smoothstep(.02,.105,p.y)*smoothstep(.10,.51,p.y/max(.01,p.x));
+        edge*=1.-smoothstep(.32,.44,abs(crossRoad*b));
+        view=mix(view,ground,edge);
+
+        float wall=max(.001,-p.x/(2.5+eye));
+        float vertical=p.y/wall;
+        float distanceAlong=1./wall+travel;
+        float panel=fract(distanceAlong/3.6);
+        float height=(vertical+1.44)/2.40;
+        vec3 concrete=texture2D(fence,vec2(panel,height)).rgb;
+        float lamp=pow(max(0.,cos(distanceAlong*.43)),6.);
+        concrete*=vec3(.52,.61,.64)+lamp*vec3(.94,.025,.0);
+        float mask=smoothstep(-.003,.004,height)*(1.-smoothstep(.945,1.025,height));
+        float nearFade=smoothstep(.013,.068,wall);
+        gl_FragColor=vec4(mix(view,concrete,mask*nearFade),1.);
+        return;
+    }
     if (horizon > 0.) {
         vec2 origin=vec2(.5,horizon);
         // A roadside point moves away from the vanishing point as its
@@ -125,22 +154,30 @@ void main() {
   gl.enableVertexAttribArray(p);
   gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
   const target = gl.TEXTURE_2D;
-  gl.bindTexture(target, gl.createTexture());
-  for (const edge of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
-    gl.texParameteri(target, edge, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art.alley);
+  function bindImage(unit, image) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(target, gl.createTexture());
+    for (const edge of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(target, edge, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  }
+  bindImage(1, art.fence);
+  gl.uniform1i(gl.getUniformLocation(program, 'fence'), 1);
+  bindImage(0, art.alley);
+  const progressUniform = gl.getUniformLocation(program, 'routeProgress');
   const [size, travel, lane, bob] = ['size', 'travel', 'lane', 'bob'].map((n) =>
     gl.getUniformLocation(program, n),
   );
   const horizon = gl.getUniformLocation(program, 'horizon');
   let current = 'alley';
-  return (z, x, y, location) => {
+  return (z, x, y, location, progress = 0) => {
     if (current !== location) {
       gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[location]);
-      gl.uniform1f(horizon, location === 'alley' ? 0 : location === 'sand' ? 0.47 : 0.415);
+      gl.uniform1f(horizon, location === 'alley' ? 0 : location === 'snow' ? -1 : location === 'sand' ? 0.47 : 0.415);
       current = location;
     }
+    if (location === 'snow') gl.uniform1f(progressUniform, progress);
     gl.viewport(0, 0, yard.width, yard.height);
     gl.uniform2f(size, yard.width, yard.height);
     gl.uniform1f(travel, z);
@@ -414,7 +451,7 @@ const farFirst = (a, b) => b.wz - a.wz;
 // point. The outgoing layer fades completely before its scale resets.
 function drawRouteFallback(location, travel, lane, bob) {
   const phase = (travel / 14) % 1;
-  const horizon = location === 'sand' ? 0.47 : 0.415;
+  const horizon = location === 'forest' ? 0.415 : 0.47;
   const x = W * (0.5 - lane * 0.03), y = H * (0.44 + bob);
   ctx.save();
   for (let i = 0; i < 2; i++) {
@@ -432,7 +469,7 @@ function world(g) {
     lane = g.px / 1.8;
   ctx.clearRect(0, 0, W, H);
   const location = g.lv.area || 'alley';
-  if (drawYard) drawYard(g.dist * 0.38, lane, bob, location);
+  if (drawYard) drawYard(g.dist * 0.38, lane, bob, location, cl(g.dist / g.lv.length));
   else if (location !== 'alley') drawRouteFallback(location, g.dist * 0.38, lane, bob);
   else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
   const depth = (z) => 6 / (z - PZ + 6);

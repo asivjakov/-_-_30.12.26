@@ -128,7 +128,7 @@ class _MenuState extends State<MenuScreen> with SingleTickerProviderStateMixin {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
                     onPressed: () => _open(const ArmoryScreen()),
                     icon: const Icon(Icons.gps_fixed, size: 18),
-                    label: const Text('Оружейная', style: TextStyle(fontWeight: FontWeight.w800)),
+                    label: const Text('Магазин', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ),
               ]),
@@ -181,7 +181,7 @@ class _MenuState extends State<MenuScreen> with SingleTickerProviderStateMixin {
   }
 }
 
-/* ===================== ОРУЖЕЙНАЯ ===================== */
+/* ===================== МАГАЗИН ===================== */
 
 class ArmoryScreen extends StatefulWidget {
   const ArmoryScreen({super.key});
@@ -275,7 +275,7 @@ class _ArmoryState extends State<ArmoryScreen> {
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28)),
               const Expanded(
-                  child: Text('ОРУЖЕЙНАЯ',
+                  child: Text('МАГАЗИН',
                       style: TextStyle(color: _paper, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 2))),
               coinsBadge(Save.coins),
             ]),

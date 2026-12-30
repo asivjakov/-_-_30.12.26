@@ -100,6 +100,7 @@ $('back').onclick = () => show('menu');
 let aw = WEAP[0],
   as = SKINS[0];
 function selectSection(section) {
+  asked = null;
   for (const button of $('arm-tabs').children) {
     const active = button.dataset.section === section;
     $(button.dataset.section).hidden = !active;
@@ -177,25 +178,20 @@ function renderArm() {
   wb.disabled = eq || (!own && SV.coins < aw.price);
   wb.className = 'btn' + (own ? '' : ' main');
   const sb = $('sbuy');
-  sb.textContent = !own
-    ? 'Сначала купи оружие'
-    : wear
-      ? 'Надет'
-      : ownS
-        ? 'Надеть скин'
-        : SV.coins >= as.price
-          ? `Купить скин за ${as.price}`
-          : `Нужно ${as.price} монет`;
-  sb.disabled = !own || wear || (!ownS && SV.coins < as.price);
+  $('skin-note').textContent = ownS ? '' : 'Выпадает только из сундуков: ' + chestsWith(as.rarity.id).join(', ');
+  sb.textContent = !own ? 'Сначала купи оружие' : wear ? 'Надет' : ownS ? 'Надеть скин' : 'К сундукам';
+  sb.disabled = !own || wear;
   sb.className = 'btn' + (ownS ? '' : ' main');
   $('wlist').innerHTML = WEAP.map(
     (w, i) =>
       `<button class="card ${w.id === aw.id ? 'sel' : ''}" data-w="${i}"><canvas></canvas><b>${w.name}</b><em class="${SV.weapons.includes(w.id) ? 'own' : ''}">${SV.weapons.includes(w.id) ? (SV.weapon === w.id ? 'в руках' : 'куплено') : w.price + ' монет'}</em></button>`,
   ).join('');
-  $('slist').innerHTML = SKINS.map(
-    (s, i) =>
-      `<button class="card ${s.rarity.id} ${s.id === as.id ? 'sel' : ''}" data-s="${i}"><canvas></canvas><b>${s.name}</b><span class="rarity">${s.rarity.name}</span><em>${skinOf(aw.id) === s.id ? 'надет' : skinsOf(aw.id).includes(s.id) ? 'куплен' : s.price + ' монет'}</em></button>`,
-  ).join('');
+  $('slist').innerHTML = SKINS.map((s, i) => {
+    const has = skinsOf(aw.id).includes(s.id);
+    return `<button class="card ${s.rarity.id} ${s.id === as.id ? 'sel' : ''} ${has ? '' : 'locked'}" data-s="${i}"><canvas></canvas>${has ? '' : lock}<b>${s.name}</b><span class="rarity">${s.rarity.name}</span><em>${skinOf(aw.id) === s.id ? 'надет' : has ? 'получен' : 'из сундука'}</em></button>`;
+  }).join('');
+  $('arm').classList.toggle('chests', !$('chests').hidden);
+  renderShop();
   requestAnimationFrame(() => {
     gunCanvas($('prev'), aw, as);
     if (!$('weapons').hidden)
@@ -234,12 +230,10 @@ $('wbuy').onclick = () => {
 };
 $('sbuy').onclick = () => {
   if (!SV.weapons.includes(aw.id)) return;
-  const l = skinsOf(aw.id);
-  if (!l.includes(as.id)) {
-    if (SV.coins < as.price) return;
-    SV.coins -= as.price;
-    SV.skins[aw.id] = [...l, as.id];
-    vib(40);
+  if (!skinsOf(aw.id).includes(as.id)) {
+    selectSection('chests');
+    renderArm();
+    return;
   }
   SV.skin[aw.id] = as.id;
   save();

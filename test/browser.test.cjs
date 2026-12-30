@@ -7,11 +7,11 @@ function model(saved = {}) {
   let state = JSON.stringify(saved);
   const scope = vm.createContext({
     localStorage: { getItem: () => state, setItem: (_, s) => (state = s) },
-    document: { getElementById: () => ({}) },
+    document: { getElementById: () => ({ classList: { toggle() {} } }) },
     setInterval: () => {},
     navigator: {},
   });
-  for (const file of ['engine.js', 'rewards.js']) {
+  for (const file of ['engine.js', 'rewards.js', 'shop.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   }
   return { run: (src) => vm.runInContext(src, scope), load: () => JSON.parse(state) };
@@ -33,6 +33,8 @@ test('Legacy save survives daily claims, missed days and reloads', () => {
   }
   assert.deepEqual(m.load(), {
     ...old,
+    cans: 0,
+    ads: { day: -1, n: 0 },
     coins: 220,
     claim: 7,
     streak: 7,
@@ -388,4 +390,20 @@ test('Bottle reverses movement for five seconds only on hit, including after thr
       assert.equal(run('g.state'), 'run');
     }
   }
+});
+
+test('Chests cost canned stew, cans come only from the platform', async () => {
+  const m = model({ coins: 9999, cans: 64 });
+  assert.equal(m.run("buyChest('legendary')"), true);
+  assert.equal(m.run("buyChest('common')"), false);
+  assert.equal(m.load().cans, 4);
+  assert.equal(m.load().coins, 9999);
+  assert.deepEqual(m.load().chests, ['legendary']);
+  // без площадки банки не начисляются
+  assert.equal(await m.run('buyPack(CAN_PACKS[0])'), false);
+  assert.equal(await m.run('watchAd()'), false);
+  // ни победы, ни сундуки, ни ежедневный бонус банок не дают
+  m.run("claim(1);SV.chests=['common','rare','epic','legendary'];for(let i=0;i<4;i++)drawPrize()");
+  assert.equal(m.load().cans, 4);
+  assert.equal(m.run('SKINS.some((s) => "price" in s)'), false);
 });

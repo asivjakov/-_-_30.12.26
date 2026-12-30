@@ -67,16 +67,15 @@ const RARITY = {
   legendary: { id: 'legendary', name: 'Легендарный' },
 };
 const SKINS = [
-  ['std', 'Заводской', 0, 0x34343a, 0x6e727a, 0x6a4226, 0, 'common'],
-  ['rust', 'Ржавчина', 40, 0x7a3e1e, 0x8e5a36, 0x4a2a18, 1, 'rare'],
-  ['camo', 'Камуфляж', 80, 0x4a5a34, 0x5c6650, 0x3a4428, 2, 'epic'],
-  ['khokhloma', 'Хохлома', 150, 0x1a1414, 0xc8962a, 0x9e1a14, 3, 'legendary'],
-  ['ice', 'Лёд', 250, 0x8cbce0, 0xddeffa, 0x4a86b8, 4, 'legendary'],
-  ['gold', 'Золото', 400, 0xd8a82a, 0xf2d06a, 0x8a6414, 5, 'legendary'],
-].map(([id, name, price, body, metal, wood, pattern, rarity]) => ({
+  ['std', 'Заводской', 0x34343a, 0x6e727a, 0x6a4226, 0, 'common'],
+  ['rust', 'Ржавчина', 0x7a3e1e, 0x8e5a36, 0x4a2a18, 1, 'rare'],
+  ['camo', 'Камуфляж', 0x4a5a34, 0x5c6650, 0x3a4428, 2, 'epic'],
+  ['khokhloma', 'Хохлома', 0x1a1414, 0xc8962a, 0x9e1a14, 3, 'legendary'],
+  ['ice', 'Лёд', 0x8cbce0, 0xddeffa, 0x4a86b8, 4, 'legendary'],
+  ['gold', 'Золото', 0xd8a82a, 0xf2d06a, 0x8a6414, 5, 'legendary'],
+].map(([id, name, body, metal, wood, pattern, rarity]) => ({
   id,
   name,
-  price,
   body,
   metal,
   wood,
@@ -87,10 +86,15 @@ const wById = (id) => WEAP.find((w) => w.id === id) || WEAP[0],
   sById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
 /* ================= СОХРАНЕНИЕ ================= */
-const KEY = 'ne-oglyadyvaysya-v1';
+// /play/?test — проверка магазина без денег, на копии прогресса
+const TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('test');
+const MAIN_KEY = 'ne-oglyadyvaysya-v1',
+  KEY = MAIN_KEY + (TEST ? '-test' : '');
 let SV = {
   unlocked: 1,
   coins: 0,
+  cans: 0, // банки тушёнки, донатная валюта
+  ads: { day: -1, n: 0 }, // просмотры рекламы за день
   best: {},
   weapon: 'pistol',
   weapons: ['pistol'],
@@ -104,7 +108,7 @@ let SV = {
   sound: true,
 };
 try {
-  Object.assign(SV, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  Object.assign(SV, JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(MAIN_KEY) || '{}'));
 } catch (e) {}
 if (SV.boxes > 0) SV.chests = [...Array(SV.boxes).fill('common'), ...SV.chests];
 SV.boxes = 0;

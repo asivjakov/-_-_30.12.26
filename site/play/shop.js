@@ -1,0 +1,127 @@
+'use strict';
+/* ================= МАГАЗИН: сундуки за тушёнку ================= */
+// Тушёнка — донатная валюта. В самой игре не выпадает: только покупка и немного за рекламу
+const CHEST_PRICES = { common: 5, rare: 12, epic: 25, legendary: 60 };
+const CAN_PACKS = [
+  { id: 'cans10', cans: 10, price: '99 ₽' },
+  { id: 'cans40', cans: 40, price: '299 ₽' },
+  { id: 'cans100', cans: 100, price: '599 ₽' },
+];
+const AD_CANS = 1,
+  AD_LIMIT = 3; // роликов в день
+
+// Площадка с оплатой и рекламой (например, Яндекс Игры). Каждый метод возвращает Promise<boolean>,
+// true — деньги получены или ролик досмотрен. Пока площадки нет, кнопки показывают «Скоро».
+// В тестовом режиме (/play/?test) ничего не списывается, а прогресс хранится отдельно.
+const platform = TEST
+  ? {
+      buy: async (pack) => confirm(`ТЕСТ. Деньги не списываются.\nКупить ${pack.cans} банок за ${pack.price}?`),
+      ad: () => new Promise((done) => setTimeout(() => done(true), 2000)),
+    }
+  : null;
+
+const adsLeft = (t = day()) => AD_LIMIT - (SV.ads.day === t ? SV.ads.n : 0);
+function addCans(n) {
+  SV.cans += n;
+  save();
+}
+function buyChest(type) {
+  if (SV.cans < CHEST_PRICES[type]) return false;
+  SV.cans -= CHEST_PRICES[type];
+  SV.chests.push(type);
+  save();
+  return true;
+}
+async function buyPack(pack) {
+  if (!platform || !(await platform.buy(pack))) return false;
+  addCans(pack.cans);
+  return true;
+}
+async function watchAd() {
+  if (!platform || adsLeft() < 1 || !(await platform.ad())) return false;
+  const t = day();
+  if (adsLeft(t) < 1) return false;
+  SV.ads = { day: t, n: SV.ads.day === t ? SV.ads.n + 1 : 1 };
+  addCans(AD_CANS);
+  return true;
+}
+// Из каких сундуков выпадает скин этой редкости
+const chestsWith = (rarity) =>
+  Object.keys(CHESTS).filter((type) => CHESTS[type].tier === rarity).map((type) => RARITY[type].name.toLowerCase());
+
+const can = '<svg class="can" aria-hidden="true"><use href="#i-can" /></svg>',
+  lock = '<svg class="lock" aria-hidden="true"><use href="#i-lock" /></svg>';
+let asked = null, // сундук, покупку которого ждём подтвердить вторым нажатием
+  busy = false;
+function renderShop(note = '') {
+  $('a-cans').textContent = SV.cans;
+  $('chest-shop').innerHTML = Object.keys(CHESTS)
+    .map((type) => {
+      const price = CHEST_PRICES[type],
+        enough = SV.cans >= price,
+        label = asked === type ? 'Точно купить?' : can + price;
+      return `<div class="offer ${type}">
+ <div class="mini"><div class="chest ${type}"><div class="lid"></div><div class="base"></div></div></div>
+ <b class="rarity">${RARITY[type].name}</b><p>${chestText(type)}</p>
+ <button data-chest="${type}" aria-label="${RARITY[type].name} сундук, ${price} банок тушёнки" ${enough && !busy ? '' : 'disabled'}>${label}</button>
+ </div>`;
+    })
+    .join('');
+  $('packs').innerHTML = CAN_PACKS.map(
+    (pack, i) =>
+      `<button data-pack="${i}" ${platform && !busy ? '' : 'disabled'}><span>${can}</span><b>${pack.cans} банок</b><em>${platform ? pack.price : 'Скоро'}</em></button>`,
+  ).join('');
+  const left = adsLeft();
+  $('ad').disabled = !platform || busy || left < 1;
+  $('ad').innerHTML = busy
+    ? 'Подождите…'
+    : !platform
+      ? `Реклама за ${AD_CANS} банку · Скоро`
+      : left
+        ? `Смотреть рекламу · +${AD_CANS} ${can} <small>ещё ${left} сегодня</small>`
+        : 'Реклама закончилась · До завтра';
+  $('shop-note').textContent = note;
+}
+$('chest-shop').onclick = (e) => {
+  const button = e.target.closest('[data-chest]');
+  if (!button || button.disabled) return;
+  const type = button.dataset.chest;
+  if (asked !== type) {
+    asked = type;
+    renderShop();
+    return;
+  }
+  asked = null;
+  if (!buyChest(type)) return;
+  sound('coin');
+  vib(40);
+  show('loot');
+  $('loot').scrollTop = $('loot').scrollHeight;
+};
+async function pay(action, cans) {
+  if (busy) return;
+  busy = true;
+  asked = null;
+  renderShop();
+  let ok = false;
+  try {
+    ok = await action();
+  } catch (e) {
+    console.error(e);
+  }
+  busy = false;
+  if (ok) sound('coin');
+  renderShop(ok ? `Получено банок: ${cans}` : 'Не получилось. Банки не начислены');
+}
+$('packs').onclick = (e) => {
+  const button = e.target.closest('[data-pack]');
+  if (!button || button.disabled) return;
+  const pack = CAN_PACKS[+button.dataset.pack];
+  pay(() => buyPack(pack), pack.cans);
+};
+$('ad').onclick = () => pay(watchAd, AD_CANS);
+$('cans-btn').onclick = () => {
+  selectSection('chests');
+  renderArm();
+};
+$('test').hidden = !TEST;

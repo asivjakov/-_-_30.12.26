@@ -1164,27 +1164,27 @@ hr {
 #loot #info.won:is(.rare, .epic, .legendary) { color: var(--rar); }
 #loot #info.won.legendary { text-shadow: 0 0 16px #ffb52e99; }
 /* Сундуки по редкости */
-#chest:is(.rare, .epic, .legendary) {
+.chest:is(.rare, .epic, .legendary) {
   background: radial-gradient(ellipse, color-mix(in srgb, var(--rar) 50%, transparent), transparent 70%);
 }
-#chest:is(.rare, .epic, .legendary) :is(.lid, .base) {
+.chest:is(.rare, .epic, .legendary) :is(.lid, .base) {
   background:
     linear-gradient(90deg, transparent 10%, #d5dadc 10%, #5b666c 21%, transparent 21% 79%, #d5dadc 79%, #5b666c 90%, transparent 90%),
     linear-gradient(color-mix(in srgb, var(--rar) 72%, #39474a), color-mix(in srgb, var(--rar) 26%, #0d1416));
 }
-#chest.legendary :is(.lid, .base) {
+.chest.legendary :is(.lid, .base) {
   background:
     linear-gradient(90deg, transparent 10%, #fff0b8 10%, #a86a12 21%, transparent 21% 79%, #fff0b8 79%, #a86a12 90%, transparent 90%),
     linear-gradient(#e5a02c, #54300a);
 }
-#chest:is(.rare, .epic, .legendary) .base:after {
+.chest:is(.rare, .epic, .legendary) .base:after {
   background: repeating-linear-gradient(115deg, #16191b 0 6px, var(--rar) 6px 12px);
 }
-#chest:is(.rare, .epic, .legendary) .lid:after { background: var(--rar); }
-#chest:is(.rare, .epic, .legendary)::before {
+.chest:is(.rare, .epic, .legendary) .lid:after { background: var(--rar); }
+.chest:is(.rare, .epic, .legendary)::before {
   background: repeating-conic-gradient(color-mix(in srgb, var(--rar) 30%, transparent) 0 9deg, transparent 9deg 30deg);
 }
-#chest:is(.rare, .epic, .legendary).open .base { box-shadow: 0 -16px 30px var(--rar); }
+.chest:is(.rare, .epic, .legendary).open .base { box-shadow: 0 -16px 30px var(--rar); }
 #loot #count.common { color: var(--ink); }
 /* Список из 30 уровней прокручивается, шапка с кнопкой «Назад» остаётся на месте */
 #levels { padding-top: 0; }
@@ -1222,3 +1222,72 @@ hr {
   font-size: 34px;
   line-height: 1.1;
 }
+/* Магазин */
+.can { width: 20px; height: 22px; vertical-align: -5px; }
+.money { display: grid; gap: 4px; justify-items: end; }
+.money .coins, #cans-btn { min-height: 0; font-size: 15px; padding: 4px 9px; }
+#cans-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 20px;
+  background: #0006;
+  color: var(--ink);
+}
+#cans-btn i {
+  font-style: normal;
+  width: 17px;
+  line-height: 17px;
+  border-radius: 50%;
+  background: #ad271f;
+}
+#arm.chests :is(#prev, #wname, #wskin, #stats, #wbuy) { display: none; }
+#arm-tabs button { font-size: clamp(10.5px, 3.05cqw, 15px); }
+#arm #slist .locked canvas { opacity: 0.4; filter: saturate(0.6); }
+.lock {
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 32px;
+  height: 38px;
+  margin-left: -16px;
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--rar) 70%, transparent)) drop-shadow(0 2px 2px #000);
+}
+#arm #slist .locked em { color: var(--dim); }
+#skin-note, #shop-note { color: var(--dim); font-size: 13px; text-align: center; margin: 10px 0 0; }
+#chest-shop { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px;
+  border-radius: 9px;
+  border: 2px solid color-mix(in srgb, var(--rar) 50%, #172023);
+  background: linear-gradient(color-mix(in srgb, var(--rar) 20%, #172023), #131b1e 75%);
+}
+.offer.legendary { box-shadow: 0 0 16px #ffb52e4d; }
+.offer p { flex: 1; margin: 3px 0 8px; font-size: 11.5px; line-height: 1.35; color: var(--dim); white-space: pre-line; }
+.mini { width: 95px; height: 72px; }
+.mini .chest { position: relative; width: 158px; height: 117px; transform: scale(0.6); transform-origin: 0 0; }
+.mini .chest::before { display: none; }
+.offer button, #packs button {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 7px;
+  background: #ad271f;
+  color: #fff;
+  font-size: 15px;
+}
+.offer button .can { margin-right: 5px; }
+:is(.offer, #packs) button:disabled, #ad:disabled { background: #20292c; color: #8d999c; cursor: default; }
+#packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+#packs button { display: grid; gap: 3px; justify-items: center; padding: 9px 4px; background: #172023; border: 1px solid #b5301f; }
+#packs button:disabled { border-color: #263539; }
+#packs .can { width: 34px; height: 38px; }
+#packs b { font-weight: 400; font-size: 13px; }
+#packs em { font-style: normal; font-size: 15px; color: var(--gold); }
+#packs button:disabled em { color: inherit; }
+#ad { width: 100%; font-size: 14px; }
+#ad small { opacity: 0.7; }
+#test { position: absolute; z-index: 9; left: 50%; top: 2px; translate: -50%; font-size: 10px; font-weight: 400; padding: 1px 7px; border-radius: 6px; background: #ffb52e; color: #201400; pointer-events: none; }

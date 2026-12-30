@@ -436,7 +436,7 @@ test('An ad follows every third loss, also across reloads', () => {
 });
 test('Preview always contains powers and respects the cap even with a winning power card', () => {
   const {run}=model({chests:['rare']});
-  for (const [type,cap] of Object.entries({common:10,rare:20,epic:30,legendary:30})) {
+  for (const [type,cap] of Object.entries({common:20,rare:30,epic:30,legendary:30})) {
     const reel=run(`reelItems('${type}',lockedSkins('${type}'))`);
     assert.ok(reel.slice(2,5).some(item=>item.powers));
     assert.ok(reel.slice(2,5).some(item=>item.s));
@@ -507,15 +507,15 @@ test('A power prize has up to three distinct abilities, persists and excludes ot
 test('Charge tables keep the approved values for every tier', () => {
   const {run}=model();
   assert.deepEqual(JSON.parse(run('JSON.stringify(powerDrops)')),{
-    common:[[1,10],[2,1]],
-    rare:[[1,20],[2,7],[3,1]],
+    common:[[1,20],[2,5]],
+    rare:[[1,30],[2,10],[3,3]],
     epic:[[2,30],[3,20],[5,20],[10,10]],
     legendary:[[5,15],[10,30],[15,15],[25,5],[100,1]],
   });
 });
 
-test('Exactly 10/20/30/30 of 100 rolls grant powers, unaffected by skin ownership', () => {
-  for (const [type,skin,power] of [['common',10,10],['rare',7,20],['epic',5,30],['legendary',10,30]]) {
+test('Exactly 20/30/30/30 of 100 rolls grant powers, unaffected by skin ownership', () => {
+  for (const [type,skin,power] of [['common',10,20],['rare',7,30],['epic',5,30],['legendary',10,30]]) {
     for (const allOwned of [false,true]) {
       const {run}=model();
       const counts={coins:0, skin:0, powers:0};

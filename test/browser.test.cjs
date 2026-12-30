@@ -221,7 +221,7 @@ test('Every level is a little harder than the previous one and matches the app',
 test('Side routes keep independent progress and leave the campaign intact', () => {
   const { run, load } = model({ unlocked: 7, best: { 0: 12 } });
   for (const id of ['snow', 'sand', 'forest']) {
-    assert.equal(run(`routes.${id}.levels.length`), 5);
+    assert.equal(run(`routes.${id}.levels.length`), id === 'snow' ? 6 : 5);
     assert.equal(run(`progress('${id}').unlocked`), 1);
     assert.ok(run(`routes.${id}.levels.every((l,i) => l.area === '${id}' && l.index === i &&
       new Game(l,false,WEAP[0]).lv === l)`));

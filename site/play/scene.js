@@ -14,7 +14,7 @@ function resize() {
 }
 resize();
 addEventListener('resize', resize);
-const winterSkies = ['frostworks', 'town', 'plant', 'radar', 'relay'];
+const winterSkies = ['frostworks', 'town', 'plant', 'radar', 'relay', 'redStar'];
 async function loadArt() {
   paintBottle();
   await Promise.all([
@@ -515,7 +515,7 @@ function drawWinterProp(id, x, y, d, flip, scale = 1) {
   ctx.restore();
 }
 function drawWinter(g, xAt, yAt) {
-  const level = g.lv.index;
+  const level = g.lv.index === 5 ? 4 : g.lv.index; // У шестого уровня тот же передний план, что у пятого.
   ctx.save();
   const step = 2.7;
   const first = Math.floor(g.dist / step);

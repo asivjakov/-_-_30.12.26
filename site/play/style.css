@@ -1163,3 +1163,26 @@ hr {
 }
 #loot #info.won:is(.rare, .epic, .legendary) { color: var(--rar); }
 #loot #info.won.legendary { text-shadow: 0 0 16px #ffb52e99; }
+/* Сундуки по редкости */
+#chest:is(.rare, .epic, .legendary) {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--rar) 50%, transparent), transparent 70%);
+}
+#chest:is(.rare, .epic, .legendary) :is(.lid, .base) {
+  background:
+    linear-gradient(90deg, transparent 10%, #d5dadc 10%, #5b666c 21%, transparent 21% 79%, #d5dadc 79%, #5b666c 90%, transparent 90%),
+    linear-gradient(color-mix(in srgb, var(--rar) 72%, #39474a), color-mix(in srgb, var(--rar) 26%, #0d1416));
+}
+#chest.legendary :is(.lid, .base) {
+  background:
+    linear-gradient(90deg, transparent 10%, #fff0b8 10%, #a86a12 21%, transparent 21% 79%, #fff0b8 79%, #a86a12 90%, transparent 90%),
+    linear-gradient(#e5a02c, #54300a);
+}
+#chest:is(.rare, .epic, .legendary) .base:after {
+  background: repeating-linear-gradient(115deg, #16191b 0 6px, var(--rar) 6px 12px);
+}
+#chest:is(.rare, .epic, .legendary) .lid:after { background: var(--rar); }
+#chest:is(.rare, .epic, .legendary)::before {
+  background: repeating-conic-gradient(color-mix(in srgb, var(--rar) 30%, transparent) 0 9deg, transparent 9deg 30deg);
+}
+#chest:is(.rare, .epic, .legendary).open .base { box-shadow: 0 -16px 30px var(--rar); }
+#loot #count.common { color: var(--ink); }

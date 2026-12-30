@@ -54,7 +54,7 @@ function renderMenu() {
     SV.unlocked > LV.length ? 'Все уровни пройдены' : 'Уровень ' + String(n).padStart(2, '0') + ' / 15';
   $('place').textContent = LV[n - 1].name;
   $('m-coins').textContent = $('l-coins').textContent = SV.coins;
-  $('stash').classList.toggle('new', SV.boxes > 0 || day() > SV.claim);
+  $('stash').classList.toggle('new', SV.chests.length > 0 || day() > SV.claim);
   $('waves').setAttribute('d', SV.sound ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m-6 0 6-6');
   $('sound').setAttribute('aria-pressed', String(SV.sound));
   $('run').disabled = !ready;
@@ -255,10 +255,10 @@ function onEnd() {
   const g = game;
   SV.coins += g.coins;
   if (g.state === 'win') {
-    SV.boxes++;
     const i = g.lv.index;
     SV.unlocked = Math.max(SV.unlocked, i + 2);
     if (SV.best[i] == null || g.coins > SV.best[i]) SV.best[i] = g.coins;
+    SV.chests.push(rollChest(i));
   } else {
     vib([60, 40, 120]);
     sound('hit');

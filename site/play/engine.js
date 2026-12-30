@@ -44,12 +44,12 @@ const WEAP = [
   range,
   kind,
 }));
-// Редкость скина. weight: доля среди скинов, выпадающих из сундука.
+// Редкость скинов и сундуков
 const RARITY = {
-  common: { id: 'common', name: 'Обычный', weight: 0 },
-  rare: { id: 'rare', name: 'Редкий', weight: 60 },
-  epic: { id: 'epic', name: 'Эпический', weight: 30 },
-  legendary: { id: 'legendary', name: 'Легендарный', weight: 10 },
+  common: { id: 'common', name: 'Обычный' },
+  rare: { id: 'rare', name: 'Редкий' },
+  epic: { id: 'epic', name: 'Эпический' },
+  legendary: { id: 'legendary', name: 'Легендарный' },
 };
 const SKINS = [
   ['std', 'Заводской', 0, 0x34343a, 0x6e727a, 0x6a4226, 0, 'common'],
@@ -81,7 +81,9 @@ let SV = {
   weapons: ['pistol'],
   skins: {},
   skin: {},
-  boxes: 0,
+  boxes: 0, // сундуки из старых сохранений, при загрузке становятся обычными
+  chests: [], // id редкости каждого неоткрытого сундука, последний открывается первым
+  legend: false, // выдан ли гарантированный легендарный сундук за уровни 1–8
   claim: -1,
   streak: 0,
   sound: true,
@@ -89,6 +91,8 @@ let SV = {
 try {
   Object.assign(SV, JSON.parse(localStorage.getItem(KEY) || '{}'));
 } catch (e) {}
+if (SV.boxes > 0) SV.chests = [...Array(SV.boxes).fill('common'), ...SV.chests];
+SV.boxes = 0;
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(SV));

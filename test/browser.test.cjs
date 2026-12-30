@@ -31,21 +31,32 @@ test('Legacy save survives daily claims, missed days and reloads', () => {
     assert.equal(m.run('claim(' + i + ')'), true);
     assert.equal(model(m.load()).run('claim(' + i + ')'), false);
   }
-  assert.deepEqual(m.load(), { ...old, coins: 220, claim: 7, streak: 7, boxes: 9, sound: true });
+  assert.deepEqual(m.load(), {
+    ...old,
+    coins: 220,
+    claim: 7,
+    streak: 7,
+    boxes: 0,
+    chests: Array(9).fill('common'),
+    legend: false,
+    sound: true,
+  });
   assert.equal(m.run('claim(6)'), false);
   m.run('claim(8);claim(9);claim(11)');
   assert.equal(m.load().streak, 1);
 });
-test('A chest grants only unowned skins of purchased weapons, then coins', () => {
-  const m = model({ boxes: 6 });
+test('A chest grants only unowned skins of its rarity for purchased weapons, then coins', () => {
+  const m = model({ boxes: 1, chests: ['legendary', 'legendary', 'legendary', 'legendary', 'epic', 'rare'] });
+  assert.equal(m.run('SV.chests[0]'), 'common');
   m.run('Math.random=()=>0');
-  for (let i = 0; i < 5; i++) m.run('drawPrize(lockedSkins())');
-  assert.equal(new Set(m.load().skins.pistol).size, 6);
-  assert.equal(m.run('lockedSkins().length'), 0);
-  m.run('drawPrize(lockedSkins())');
-  assert.equal(m.load().coins, 5);
-  assert.equal(m.run('drawPrize(lockedSkins())'), null);
-  assert.equal(m.load().boxes, 0);
+  for (let i = 0; i < 5; i++) m.run('drawPrize()');
+  assert.deepEqual(m.load().skins.pistol, ['std', 'rust', 'camo', 'khokhloma', 'ice', 'gold']);
+  assert.equal(m.load().coins, 0);
+  m.run('drawPrize()');
+  assert.equal(m.load().coins, 50);
+  m.run('drawPrize()');
+  assert.equal(m.load().coins, 55);
+  assert.equal(m.run('drawPrize()'), null);
 });
 test('All levels and weapon configurations can start and reload', () => {
   const m = model();
@@ -151,15 +162,32 @@ test('Every weapon has a picture for every skin and a grip point', () => {
   }
   assert.equal(vm.runInContext('WEAP.every(w=>gunGrip[w.id]?.length===2)', scope), true);
 });
-test('Skin rarities: last three are legendary and chest odds follow the weights', () => {
-  const m = model({ boxes: 1 });
+test('Skin rarities and chest odds', () => {
+  const m = model();
   assert.equal(m.run('SKINS.map(s=>s.rarity.id).join()'), 'common,rare,epic,legendary,legendary,legendary');
-  m.run('var seq=0;Math.random=()=>((seq=(seq*16807+11)%2147483647)/2147483647)');
-  m.run("var hits={};for(let i=0;i<20000;i++){const r=pickSkin(lockedSkins()).s.rarity.id;hits[r]=(hits[r]||0)+1}");
-  for (const [id, share] of [['rare', 0.6], ['epic', 0.3], ['legendary', 0.1]]) {
-    assert.ok(Math.abs(m.run('hits.' + id) / 20000 - share) < 0.02, id);
+  const near = (got, want, name) => assert.ok(Math.abs(got - want) < 0.012, name + ' ' + got);
+  const N = 40000;
+  for (const [type, skin] of [['common', 0], ['rare', 0.07], ['epic', 0.05], ['legendary', 0.1]]) {
+    const got = m.run(
+      `var n=0;for(let i=0;i<${N};i++){SV.skins={};SV.chests=['${type}'];const p=drawPrize();if(p.s){n++;if(p.s.rarity.id!=='${type}')throw 1}}n`,
+    );
+    near(got / N, skin, type);
   }
-  assert.equal(m.run('oddsText(lockedSkins())'), 'Редкий 12% · Эпический 6% · Легендарный 2%');
-  m.run("SV.skins.pistol=['std','rust','camo']");
-  assert.equal(m.run('pickSkin(lockedSkins()).s.rarity.id'), 'legendary');
+  m.run('SV.legend=true');
+  for (const [level, want] of [
+    [0, { common: 0.15, rare: 0.5, epic: 0.35, legendary: 0 }],
+    [7, { common: 0.15, rare: 0.5, epic: 0.35, legendary: 0 }],
+    [8, { common: 0.59, rare: 0.3, epic: 0.1, legendary: 0.01 }],
+  ]) {
+    const got = m.run(`var h={};for(let i=0;i<${N};i++){const c=rollChest(${level});h[c]=(h[c]||0)+1}h`);
+    for (const type in want) near((got[type] || 0) / N, want[type], level + type);
+  }
+});
+test('Levels 1-8 give exactly one legendary chest, evenly spread', () => {
+  const m = model();
+  const at = m.run(`var at=Array(8).fill(0);for(let k=0;k<8000;k++){SV.best={};SV.legend=false;let n=0;
+    for(let i=0;i<8;i++){SV.best[i]=1;if(rollChest(i)==='legendary'){n++;at[i]++}}if(n!==1)throw new Error('got '+n)}at`);
+  for (const n of at) assert.ok(n > 850 && n < 1150, String(at));
+  m.run('SV.best=Object.fromEntries(LV.map(l=>[l.index,1]));SV.legend=false');
+  assert.equal(m.run('rollChest(3)'), 'legendary');
 });

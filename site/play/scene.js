@@ -20,7 +20,7 @@ async function loadArt() {
     loadGuns(),
     ...[...Object.keys(routes), 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=64';
+      img.src = 'art/' + name + '.webp?v=' + (name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;

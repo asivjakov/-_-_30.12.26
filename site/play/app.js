@@ -59,7 +59,7 @@ function renderMenu() {
   const { levels } = routes[area];
   const { best, unlocked } = progress(area);
   $('routes').innerHTML = Object.entries(routes).map(([id, route]) =>
-    `<button data-area="${id}" aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp${id === "snow" ? "?v=80" : ""})">${route.title}<small>${Object.keys(progress(id).best).length} / ${route.levels.length}</small></button>`
+    `<button data-area="${id}" aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp${id === "sand" ? "?v=81" : id === "snow" ? "?v=80" : ""})">${route.title}<small>${Object.keys(progress(id).best).length} / ${route.levels.length}</small></button>`
   ).join('');
   const n = Math.min(unlocked, levels.length);
   $('number').textContent =

@@ -19,9 +19,9 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes), ...winterSkies.slice(1), 'ice', 'fence', 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes), ...winterSkies.slice(1), 'ice', 'fence', 'soil', 'roadside', 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (winterSkies.includes(name) || name === 'fence' ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (name === 'sand' ? 81 : winterSkies.includes(name) || name === 'fence' ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -54,7 +54,7 @@ uniform vec2 size;
 uniform float travel, horizon;
 uniform float lane;
 uniform float bob;
-uniform sampler2D alley, fence, ice;
+uniform sampler2D alley, fence, ice, soil;
 
 // Project the snow and both walls onto a repeating stretch of alley.
 // Distance along the road is reciprocal to projected height below the horizon.
@@ -65,6 +65,18 @@ void main() {
     vec2 uv=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)/size;
     vec2 center=vec2(0.5,0.44);
     vec2 p=(uv-center)*vec2(.91,.97)+vec2(.025*lane,-bob);
+    if (horizon < -1.5) {
+        vec3 sky=texture2D(alley,vec2(uv.x,min(1.,uv.y/.53))).rgb;
+        float d=max(.001,(uv.y-.44-bob)/.37);
+        float x=((uv.x-.5+.025*lane)/d+.05*lane)*1.8/.31;
+        vec2 groundUV=vec2(x/7.2+.5,(6./d+travel)/7.2);
+        vec3 dirt=texture2D(soil,groundUV).rgb;
+        float verge=smoothstep(2.55,3.4,abs(x));
+        dirt*=mix(vec3(.81,.69,.66),vec3(.39,.34,.39),smoothstep(.1,1.6,d));
+        dirt*=1.-.45*verge;
+        gl_FragColor=vec4(mix(sky,dirt,smoothstep(.02,.20,d)),1.);
+        return;
+    }
     if (horizon < 0.) {
         // A fixed photographic skyline behind three moving planes.
         // No camera offsets or travel are applied to the distant landmarks.
@@ -162,11 +174,15 @@ void main() {
       gl.texParameteri(target, edge, gl.CLAMP_TO_EDGE);
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    if (image === art.ice) {
+    if (image === art.ice || image === art.soil) {
       gl.generateMipmap(target);
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
   }
+  bindImage(3, art.soil);
+  for (const edge of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(target, edge, gl.MIRRORED_REPEAT);
+  gl.uniform1i(gl.getUniformLocation(program, 'soil'), 3);
   bindImage(2, art.ice);
   gl.uniform1i(gl.getUniformLocation(program, 'ice'), 2);
   bindImage(1, art.fence);
@@ -181,7 +197,7 @@ void main() {
     const backdrop = location === 'snow' ? winterSkies[level] : location;
     if (current !== backdrop) {
       gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[backdrop]);
-      gl.uniform1f(horizon, location === 'alley' ? 0 : location === 'snow' ? -1 : location === 'sand' ? 0.47 : 0.415);
+      gl.uniform1f(horizon, location === 'alley' ? 0 : location === 'snow' ? -1 : location === 'sand' ? -2 : 0.415);
       current = backdrop;
     }
     gl.viewport(0, 0, yard.width, yard.height);
@@ -500,12 +516,82 @@ function drawWinterFallback(level, travel, lane, bob) {
   ctx.restore();
 }
 
+// Atlas rectangles in source pixels, followed by width in world units.
+// Shelter, pylon, car, tree, warning sign, pole, grass, rocks, tumbleweed.
+const steppeProps = [
+  [5,78,420,322,4.2], [450,0,350,403,7], [817,154,435,241,3.8],
+  [36,421,389,412,4], [530,421,200,412,1], [940,417,220,418,2.4],
+  [10,870,409,348,.72], [426,899,402,297,1.1], [833,852,416,373,.68],
+];
+const landmarks = [
+  [0,4,5,2,3,5,4,5], [7,3,4,7,2,3,7,5], [1,5,1,4,1,2,1,3],
+  [2,3,5,2,4,3,0,5], [4,1,3,5,2,1,5,3],
+];
+function drawSteppe(g, xAt, yAt) {
+  const level = g.lv.index;
+  ctx.save();
+  // Same world coordinates and perspective as the lane dashes.
+  const first = Math.floor(g.dist / 3);
+  for (let i = first + 34; i >= first; i--) {
+    for (const side of [-1, 1]) {
+      const n = i + (side > 0 ? 0 : 2);
+      const seed = (n * 47 + level * 17 + side * 13 + 101) % 101;
+      const z = i * 3 + 1.4 + seed * .02 - g.dist;
+      if (z < 3 || z > 100) continue;
+      const major = n % 4 === 0;
+      const id = major ? landmarks[level][(n / 4 + (side < 0 ? 7 : 2)) % 8] : 6 + seed % 3;
+      const [sx,sy,sw,sh,width] = steppeProps[id];
+      const d = 6 / z;
+      const offset = 2.75 + width * .5 + (id === 1 ? 2 : seed * (major ? .009 : .024));
+      const x = xAt(side * offset, d), y = yAt(d);
+      const w = W * (.31 / 1.8) * width * d, h = w * sh / sw * (id === 1 ? 1.65 : 1.12);
+      if (x + w / 2 < 0 || x - w / 2 > W) continue;
+      ctx.globalAlpha = cl((100 - z) / 65);
+      disc(x, y, w * .52, w * .059, '#21130d88');
+      ctx.drawImage(art.roadside, sx,sy,sw,sh, x-w/2,y-h*.97,w,h);
+    }
+  }
+  ctx.globalAlpha = 1;
+  const haze = ctx.createLinearGradient(0, H * .27, 0, H * .68);
+  haze.addColorStop(0, '#c4783800');
+  haze.addColorStop(.42, level === 4 ? '#db8944ba' : '#dc8c4838');
+  haze.addColorStop(1, '#ac612200');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0,0,W,H);
+  ctx.restore();
+}
+
+function drawSteppeFallback(distance, lane, bob) {
+  ctx.save();
+  ctx.drawImage(art.sand,0,0,W,H*.53);
+  const horizon = H * (.44 + bob);
+  const step = Math.max(2, Math.round(H / 320));
+  for (let y = horizon + .012 * H; y < H; y += step) {
+    const d = (y - horizon) / (.37 * H);
+    const span = W * .31 * 4 * d;
+    const center = W * (.5 - .025 * lane - .05 * lane * d);
+    const v = Math.abs(((6/d + distance)/7.2) % 2 - 1);
+    ctx.globalAlpha = cl((d - .035) * 5);
+    for (let x = center - span/2 - Math.ceil(center/span)*span; x < W; x += span)
+      ctx.drawImage(art.soil,0,v*509,512,3,x,y,span+1,step+1);
+  }
+  ctx.globalAlpha = 1;
+  const shade = ctx.createLinearGradient(0,horizon,0,H);
+  shade.addColorStop(0,'#5d302400');
+  shade.addColorStop(.15,'#381e1977');
+  shade.addColorStop(1,'#180f18bc');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0,horizon,W,H-horizon);
+  ctx.restore();
+}
+
 // Canvas fallback: overlap two forward passes around the same vanishing
 // point. The outgoing layer fades completely before its scale resets.
 function drawRouteFallback(location, travel, lane, bob, level = 0) {
+  if (location === 'sand') return drawSteppeFallback(travel, lane, bob);
   if (location === 'snow') return drawWinterFallback(level, travel, lane, bob);
   const phase = (travel / 14) % 1;
-  const horizon = location === 'forest' ? 0.415 : 0.47;
+  const horizon = 0.415;
   const x = W * (0.5 - lane * 0.03), y = H * (0.44 + bob);
   ctx.save();
   for (let i = 0; i < 2; i++) {
@@ -523,13 +609,15 @@ function world(g) {
     lane = g.px / 1.8;
   ctx.clearRect(0, 0, W, H);
   const location = g.lv.area || 'alley';
-  if (drawYard) drawYard(g.dist * 0.38, lane, bob, location, g.lv.index);
-  else if (location !== 'alley') drawRouteFallback(location, g.dist * 0.38, lane, bob, g.lv.index);
+  const travel = location === 'sand' ? g.dist : g.dist * .38;
+  if (drawYard) drawYard(travel, lane, bob, location, g.lv.index);
+  else if (location !== 'alley') drawRouteFallback(location, travel, lane, bob, g.lv.index);
   else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
   const depth = (z) => 6 / (z - PZ + 6);
   const xAt = (x, d) => W * (0.5 - 0.025 * lane + ((x / 1.8) * 0.31 - lane * 0.05) * d);
   const yAt = (d) => H * (0.44 + bob + 0.37 * d);
   const unit = Math.min(W * 0.46, H * 0.218);
+  if (location === 'sand') drawSteppe(g, xAt, yAt);
   for (const x of [-0.9, 0.9]) {
     line(xAt(x, 0.1), yAt(0.1), xAt(x, 1.6), yAt(1.6), '#fff3', 1);
     for (let i = 0; i < 36; i++) {

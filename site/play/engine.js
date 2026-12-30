@@ -186,6 +186,7 @@ class Game {
       things: [],
       next: 34,
       delivery: null,
+      grannyCount: 0,
       courierAt: 90 + Math.random() * 45,
       ammo: weapon.mag,
       reload: 0,
@@ -275,7 +276,9 @@ class Game {
         this.delivery = { owner: th, target: laneX(this.lane), age: 0, launched: false };
         vib(35);
       }
-      if (th.type === 'babka' && !th.switched && z < lv.speed * 2 + 8) {
+      // Count down to the near edge of the hitbox, even on the fastest levels.
+      const switchAt = th.superBabka ? PZ + 0.5 + (lv.speed + th.v) * 0.48 : lv.speed * 2 + 8;
+      if (th.type === 'babka' && !th.switched && z < switchAt) {
         th.switched = true;
         const o = [];
         for (const d of [-1, 1]) {
@@ -290,11 +293,13 @@ class Game {
             o.push(nl);
         }
         if (o.length) {
-          th.lane = o[Math.floor(Math.random() * o.length)];
+          th.lane = th.superBabka && o.includes(this.lane)
+            ? this.lane
+            : o[Math.floor(Math.random() * o.length)];
           th.tx = laneX(th.lane);
         }
       }
-      th.x += (th.tx - th.x) * Math.min(1, dt * 3.5);
+      th.x += (th.tx - th.x) * Math.min(1, dt * (th.superBabka ? 12 : 3.5));
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (z > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
         this.die(th.type);
@@ -357,9 +362,10 @@ class Game {
         this.coinsAt(z, [l, l + 1]);
       } else if (R() < lv.babka) {
         const l = Math.floor(R() * 3);
-        this.things.push(
-          this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5)),
-        );
+        const granny = this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5));
+        // Same sprite, hit points and running speed. Only the lane change differs.
+        granny.superBabka = ++this.grannyCount % 3 === 2;
+        this.things.push(granny);
         this.coinsAt(z, [l]);
       } else {
         const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);

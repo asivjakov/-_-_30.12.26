@@ -240,3 +240,38 @@ test('Courier locks a lane, can be interrupted only before release and throws on
     assert.equal(run('g.delivery'), null);
   }
 });
+
+test('Super granny lunges once into the adjacent player lane just before impact', () => {
+  for (const index of [3, 29]) {
+    const { run } = model();
+    run(`function onEnd() {}
+      const g = new Game(LV[${index}]), speed = g.lv.speed + 4;
+      const b = g.zombie(PZ + 0.5 + speed, 1, 'babka', 4, 3);
+      b.superBabka = true;
+      g.things = [b];
+      g.next = 2000;
+      g.lane = 2; g.px = laneX(2);
+      function tick(n) { while(n--) g.update(0.01); }
+      tick(50);`);
+    assert.equal(run('b.switched'), false);
+    assert.equal(run('tick(8); b.lane'), 2);
+    assert.equal(run('tick(20); b.x > 1.6'), true);
+    assert.equal(run('g.move(-1); tick(40); g.state'), 'run');
+    assert.equal(run('b.lane'), 2);
+  }
+});
+
+test('Super granny avoids both lanes of a nearby heavy zombie', () => {
+  const { run } = model();
+  assert.equal(run(`
+    const g = new Game(LV[3]);
+    const b = g.zombie(PZ+6, 0, 'babka', 4, 3);
+    b.superBabka = true;
+    const heavy = g.zombie(PZ+12, 1, 'fat', 0.5, 6);
+    heavy.fat = true;
+    g.things = [b, heavy];
+    g.next = 2000;
+    g.update(0.01);
+    b.switched && b.lane === 0;
+  `), true);
+});

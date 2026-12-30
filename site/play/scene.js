@@ -21,7 +21,7 @@ async function loadArt() {
     loadGuns(),
     ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'fence', 'soil', 'roadside', 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'sand' ? 81 : winterSkies.includes(name) || name === 'fence' ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) || name === 'fence' ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;

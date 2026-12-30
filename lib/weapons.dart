@@ -26,21 +26,33 @@ const weapons = <Weapon>[
   Weapon('flare', 'Ракетница', 700, 6, 0.9, 1, 1.0, 60, GunKind.flare),
 ];
 
+enum Rarity {
+  common('Обычный', Color(0xFF9FABAE)),
+  rare('Редкий', Color(0xFF55A8FF)),
+  epic('Эпический', Color(0xFFC17BFF)),
+  legendary('Легендарный', Color(0xFFFFB52E));
+
+  const Rarity(this.label, this.color);
+  final String label;
+  final Color color;
+}
+
 /// Скин: только внешний вид, на силу не влияет.
 class Skin {
-  const Skin(this.id, this.name, this.price, this.body, this.metal, this.wood, this.pattern);
+  const Skin(this.id, this.name, this.price, this.body, this.metal, this.wood, this.pattern, this.rarity);
   final String id, name;
   final int price, pattern;
   final Color body, metal, wood;
+  final Rarity rarity;
 }
 
 const skins = <Skin>[
-  Skin('std', 'Заводской', 0, Color(0xFF34343A), Color(0xFF6E727A), Color(0xFF6A4226), 0),
-  Skin('rust', 'Ржавчина', 40, Color(0xFF7A3E1E), Color(0xFF8E5A36), Color(0xFF4A2A18), 1),
-  Skin('camo', 'Камуфляж', 80, Color(0xFF4A5A34), Color(0xFF5C6650), Color(0xFF3A4428), 2),
-  Skin('khokhloma', 'Хохлома', 150, Color(0xFF1A1414), Color(0xFFC8962A), Color(0xFF9E1A14), 3),
-  Skin('ice', 'Лёд', 250, Color(0xFF8CBCE0), Color(0xFFDDEFFA), Color(0xFF4A86B8), 4),
-  Skin('gold', 'Золото', 400, Color(0xFFD8A82A), Color(0xFFF2D06A), Color(0xFF8A6414), 5),
+  Skin('std', 'Заводской', 0, Color(0xFF34343A), Color(0xFF6E727A), Color(0xFF6A4226), 0, Rarity.common),
+  Skin('rust', 'Ржавчина', 40, Color(0xFF7A3E1E), Color(0xFF8E5A36), Color(0xFF4A2A18), 1, Rarity.rare),
+  Skin('camo', 'Камуфляж', 80, Color(0xFF4A5A34), Color(0xFF5C6650), Color(0xFF3A4428), 2, Rarity.epic),
+  Skin('khokhloma', 'Хохлома', 150, Color(0xFF1A1414), Color(0xFFC8962A), Color(0xFF9E1A14), 3, Rarity.legendary),
+  Skin('ice', 'Лёд', 250, Color(0xFF8CBCE0), Color(0xFFDDEFFA), Color(0xFF4A86B8), 4, Rarity.legendary),
+  Skin('gold', 'Золото', 400, Color(0xFFD8A82A), Color(0xFFF2D06A), Color(0xFF8A6414), 5, Rarity.legendary),
 ];
 
 Weapon weaponById(String id) =>

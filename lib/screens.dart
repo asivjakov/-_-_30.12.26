@@ -293,7 +293,7 @@ class _ArmoryState extends State<ArmoryScreen> {
               ),
               const SizedBox(height: 12),
               Text(w.name, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
-              Text('скин: ${preview.name}', style: const TextStyle(color: Color(0xFFB8A898), fontSize: 15)),
+              Text('скин: ${preview.name} · ${preview.rarity.label}', style: TextStyle(color: preview.rarity.color, fontSize: 15)),
               const SizedBox(height: 8),
               _stat('Урон', w.damage / 6),
               _stat('Скорострельность', w.rate / 8),
@@ -346,7 +346,7 @@ class _ArmoryState extends State<ArmoryScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.95,
+                childAspectRatio: 0.85,
                 children: [
                   for (final s in skins)
                     GestureDetector(
@@ -354,13 +354,24 @@ class _ArmoryState extends State<ArmoryScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E1618),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color.lerp(const Color(0xFF1E1618), s.rarity.color, 0.22)!, const Color(0xFF1E1618)],
+                          ),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: s.id == preview.id ? _red : const Color(0xFF2E2628), width: 2),
+                          border: Border.all(
+                              color: s.id == preview.id ? s.rarity.color : s.rarity.color.withAlpha(110),
+                              width: s.id == preview.id ? 3 : 2),
+                          boxShadow: [
+                            if (s.rarity == Rarity.legendary)
+                              BoxShadow(color: s.rarity.color.withAlpha(80), blurRadius: 12),
+                          ],
                         ),
                         child: Column(children: [
                           Expanded(child: CustomPaint(size: Size.infinite, painter: GunPainter(w, s))),
                           Text(s.name, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                          Text(s.rarity.label, style: TextStyle(color: s.rarity.color, fontSize: 11, fontWeight: FontWeight.w700)),
                           Text(
                               Save.skin(w.id) == s.id
                                   ? 'надет'

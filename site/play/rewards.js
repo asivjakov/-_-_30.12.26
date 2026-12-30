@@ -10,6 +10,24 @@ function lockedSkins() {
     SKINS.filter((s) => !skinsOf(w.id).includes(s.id)).map((s) => ({ w, s })),
   );
 }
+const SKIN_CHANCE = 0.2;
+// Сначала выбирается редкость по весу (из тех, что ещё не собраны), затем скин внутри неё
+function tiersIn(pool) {
+  const tiers = Object.values(RARITY).filter((r) => r.weight && pool.some((item) => item.s.rarity === r)),
+    total = tiers.reduce((sum, r) => sum + r.weight, 0);
+  return tiers.map((r) => ({ r, share: r.weight / total }));
+}
+function pickSkin(pool) {
+  const tiers = tiersIn(pool);
+  let roll = Math.random(),
+    i = 0;
+  while (i < tiers.length - 1 && roll >= tiers[i].share) roll -= tiers[i++].share;
+  return pick(pool.filter((item) => item.s.rarity === tiers[i].r));
+}
+const oddsText = (pool) =>
+  tiersIn(pool)
+    .map(({ r, share }) => r.name + ' ' + Number((share * SKIN_CHANCE * 100).toFixed(1)).toString().replace('.', ',') + '%')
+    .join(' · ');
 function claim(t) {
   if (t <= SV.claim) return false;
   const i = nextDay(t);
@@ -23,7 +41,7 @@ function claim(t) {
 function drawPrize(pool) {
   if (SV.boxes < 1) return null;
   SV.boxes--;
-  const prize = pool.length && Math.random() < 0.2 ? pick(pool) : coinPrize();
+  const prize = pool.length && Math.random() < SKIN_CHANCE ? pickSkin(pool) : coinPrize();
   if (prize.coins) SV.coins += prize.coins;
   else SV.skins[prize.w.id] = [...skinsOf(prize.w.id), prize.s.id];
   save();
@@ -62,7 +80,7 @@ function dailyCheck() {
   rewardFlow('ДЕНЬ ' + (i + 1), 'Ежедневный бонус: +' + daily[i] + ' монет', () => show('menu'));
   return true;
 }
-function renderLoot(result = '') {
+function renderLoot(result = '', rarity = '') {
   const t = day(),
     available = t > SV.claim,
     index = available ? nextDay(t) : SV.streak - 1;
@@ -94,11 +112,11 @@ function renderLoot(result = '') {
       : rewardDone
         ? 'Дальше'
         : 'Пройди уровень за сундук';
-  $('info').classList.toggle('won', !!result);
+  $('info').className = result ? ('won ' + rarity).trim() : '';
   $('info').textContent =
     result ||
     (lockedSkins().length
-      ? '5–30 монет или новый скин с шансом 20%\nТолько для купленного оружия'
+      ? '5–30 монет или скин для твоего оружия\n' + oddsText(lockedSkins())
       : 'Внутри от 5 до 30 монет');
 }
 $('claim').onclick = () => {
@@ -128,12 +146,13 @@ $('open').onclick = () => {
   $('chest').classList.remove('open');
   strip.replaceChildren();
   for (let i = 0; i < 23; i++) {
-    const item = i === 18 ? prize : pool.length && i % 5 === 3 ? pick(pool) : coinPrize();
+    const item = i === 18 ? prize : pool.length && i % 5 === 3 ? pickSkin(pool) : coinPrize();
     const card = document.createElement('div');
     strip.append(card);
     if (item.coins) card.innerHTML = '<span class="star">★</span>+' + item.coins;
     else {
       const c = document.createElement('canvas');
+      card.className = item.s.rarity.id;
       card.append(c, item.s.name);
       gunCanvas(c, item.w, item.s);
     }
@@ -154,7 +173,8 @@ $('open').onclick = () => {
     renderLoot(
       prize.coins
         ? 'Получено +' + prize.coins + ' мон.'
-        : 'Новый скин «' + prize.s.name + '» · ' + prize.w.name,
+        : prize.s.rarity.name + ' скин «' + prize.s.name + '»\n' + prize.w.name,
+      prize.coins ? '' : prize.s.rarity.id,
     );
   };
 };

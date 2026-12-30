@@ -151,3 +151,15 @@ test('Every weapon has a picture for every skin and a grip point', () => {
   }
   assert.equal(vm.runInContext('WEAP.every(w=>gunGrip[w.id]?.length===2)', scope), true);
 });
+test('Skin rarities: last three are legendary and chest odds follow the weights', () => {
+  const m = model({ boxes: 1 });
+  assert.equal(m.run('SKINS.map(s=>s.rarity.id).join()'), 'common,rare,epic,legendary,legendary,legendary');
+  m.run('var seq=0;Math.random=()=>((seq=(seq*16807+11)%2147483647)/2147483647)');
+  m.run("var hits={};for(let i=0;i<20000;i++){const r=pickSkin(lockedSkins()).s.rarity.id;hits[r]=(hits[r]||0)+1}");
+  for (const [id, share] of [['rare', 0.6], ['epic', 0.3], ['legendary', 0.1]]) {
+    assert.ok(Math.abs(m.run('hits.' + id) / 20000 - share) < 0.02, id);
+  }
+  assert.equal(m.run('oddsText(lockedSkins())'), 'Редкий 12% · Эпический 6% · Легендарный 2%');
+  m.run("SV.skins.pistol=['std','rust','camo']");
+  assert.equal(m.run('pickSkin(lockedSkins()).s.rarity.id'), 'legendary');
+});

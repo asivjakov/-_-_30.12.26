@@ -44,14 +44,21 @@ const WEAP = [
   range,
   kind,
 }));
+// Редкость скина. weight: доля среди скинов, выпадающих из сундука.
+const RARITY = {
+  common: { id: 'common', name: 'Обычный', weight: 0 },
+  rare: { id: 'rare', name: 'Редкий', weight: 60 },
+  epic: { id: 'epic', name: 'Эпический', weight: 30 },
+  legendary: { id: 'legendary', name: 'Легендарный', weight: 10 },
+};
 const SKINS = [
-  ['std', 'Заводской', 0, 0x34343a, 0x6e727a, 0x6a4226, 0],
-  ['rust', 'Ржавчина', 40, 0x7a3e1e, 0x8e5a36, 0x4a2a18, 1],
-  ['camo', 'Камуфляж', 80, 0x4a5a34, 0x5c6650, 0x3a4428, 2],
-  ['khokhloma', 'Хохлома', 150, 0x1a1414, 0xc8962a, 0x9e1a14, 3],
-  ['ice', 'Лёд', 250, 0x8cbce0, 0xddeffa, 0x4a86b8, 4],
-  ['gold', 'Золото', 400, 0xd8a82a, 0xf2d06a, 0x8a6414, 5],
-].map(([id, name, price, body, metal, wood, pattern]) => ({
+  ['std', 'Заводской', 0, 0x34343a, 0x6e727a, 0x6a4226, 0, 'common'],
+  ['rust', 'Ржавчина', 40, 0x7a3e1e, 0x8e5a36, 0x4a2a18, 1, 'rare'],
+  ['camo', 'Камуфляж', 80, 0x4a5a34, 0x5c6650, 0x3a4428, 2, 'epic'],
+  ['khokhloma', 'Хохлома', 150, 0x1a1414, 0xc8962a, 0x9e1a14, 3, 'legendary'],
+  ['ice', 'Лёд', 250, 0x8cbce0, 0xddeffa, 0x4a86b8, 4, 'legendary'],
+  ['gold', 'Золото', 400, 0xd8a82a, 0xf2d06a, 0x8a6414, 5, 'legendary'],
+].map(([id, name, price, body, metal, wood, pattern, rarity]) => ({
   id,
   name,
   price,
@@ -59,6 +66,7 @@ const SKINS = [
   metal,
   wood,
   pattern,
+  rarity: RARITY[rarity],
 }));
 const wById = (id) => WEAP.find((w) => w.id === id) || WEAP[0],
   sById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];

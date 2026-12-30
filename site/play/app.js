@@ -143,7 +143,8 @@ function renderArm() {
     ownS = skinsOf(aw.id).includes(as.id),
     wear = skinOf(aw.id) === as.id;
   $('wname').textContent = aw.name;
-  $('wskin').textContent = 'скин: ' + as.name;
+  $('wskin').innerHTML = `скин: ${as.name} · <span class="rarity ${as.rarity.id}">${as.rarity.name}</span>`;
+  $('prev').className = as.rarity.id;
   const stats = weaponStats(aw);
   renderMods(stats, own);
   $('stats').innerHTML = [
@@ -182,7 +183,7 @@ function renderArm() {
   ).join('');
   $('slist').innerHTML = SKINS.map(
     (s, i) =>
-      `<button class="card ${s.id === as.id ? 'sel' : ''}" data-s="${i}"><canvas></canvas><b>${s.name}</b><em>${skinOf(aw.id) === s.id ? 'надет' : skinsOf(aw.id).includes(s.id) ? 'куплен' : s.price + ' монет'}</em></button>`,
+      `<button class="card ${s.rarity.id} ${s.id === as.id ? 'sel' : ''}" data-s="${i}"><canvas></canvas><b>${s.name}</b><span class="rarity">${s.rarity.name}</span><em>${skinOf(aw.id) === s.id ? 'надет' : skinsOf(aw.id).includes(s.id) ? 'куплен' : s.price + ' монет'}</em></button>`,
   ).join('');
   requestAnimationFrame(() => {
     gunCanvas($('prev'), aw, as);

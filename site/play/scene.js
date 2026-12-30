@@ -21,7 +21,7 @@ async function loadArt() {
     loadGuns(),
     ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'soil', 'roadside', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'winterProps' ? 86 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -78,7 +78,7 @@ void main() {
         return;
     }
     if (horizon < 0.) {
-        // Open Siberian winter skyline behind a snowy road and moonlit snowbanks.
+        // Bleak post-apocalyptic winter road with dirty ash-grey snow and muddy ruts.
         vec3 sky=texture2D(alley,vec2(uv.x,min(.94,uv.y*2.08))).rgb;
         float d=max(.001,(uv.y-.44-bob)/.37);
         float x=((uv.x-.5+.025*lane)/d+.05*lane)*1.8/.31;
@@ -86,15 +86,15 @@ void main() {
         vec2 snowUV=vec2(x/6.6+.5,(z+travel)/6.6);
         vec3 snow=texture2D(ice,snowUV).rgb;
         float verge=smoothstep(2.4,3.55,abs(x));
-        float outer=smoothstep(5.4,12.5,abs(x));
+        float outer=smoothstep(5.0,11.8,abs(x));
         float rut=exp(-pow((abs(x)-.55)*3.2,2.))+exp(-pow((abs(x)-1.35)*3.2,2.));
-        float drift=.06*sin((z+travel)*.38+sign(x)*1.7)*verge;
-        vec3 roadTint=mix(vec3(.45,.53,.62),vec3(.31,.38,.47),smoothstep(.08,1.5,d));
-        vec3 bankTint=mix(vec3(.59,.70,.81),vec3(.42,.52,.63),smoothstep(.08,1.5,d));
-        snow*=mix(roadTint*(1.-.12*rut),bankTint+drift,verge);
-        snow*=1.-.38*outer;
-        float mist=1.-smoothstep(.02,.20,d);
-        snow=mix(snow,vec3(.32,.43,.52),mist*.52);
+        float drift=.04*sin((z+travel)*.38+sign(x)*1.7)*verge;
+        vec3 roadTint=mix(vec3(.31,.35,.40),vec3(.19,.22,.27),smoothstep(.08,1.5,d));
+        vec3 bankTint=mix(vec3(.38,.42,.47),vec3(.23,.27,.32),smoothstep(.08,1.5,d));
+        snow*=mix(roadTint*(1.-.22*rut),bankTint+drift,verge);
+        snow*=1.-.52*outer;
+        float mist=1.-smoothstep(.02,.22,d);
+        snow=mix(snow,vec3(.22,.28,.33),mist*.58);
         gl_FragColor=vec4(mix(sky,snow,smoothstep(.018,.15,d)),1.);
         return;
     }
@@ -467,47 +467,49 @@ function drawWinterFallback(level, distance, lane, bob) {
   ctx.drawImage(art[winterSkies[level]], 0, 0, W, H / 2.08);
   const horizon = H * (.44 + bob);
   const step = Math.max(2, Math.round(H / 300));
-  ctx.fillStyle = '#253545';
+  ctx.fillStyle = '#1b2229';
   ctx.fillRect(0, horizon, W, H - horizon);
   for (let y = horizon + .012 * H; y < H; y += step) {
     const d = (y - horizon) / (.37 * H);
     const span = W * .31 * 3.7 * d;
     const center = W * (.5 - .025 * lane - .05 * lane * d);
     const v = Math.abs(((6 / d + distance) / 6.6) % 2 - 1);
-    ctx.globalAlpha = cl((d - .03) * 5) * .68;
+    ctx.globalAlpha = cl((d - .03) * 5) * .48;
     for (let x = center - span / 2 - Math.ceil(center / span) * span; x < W; x += span)
       ctx.drawImage(art.ice, 0, v * (art.ice.height - 3), art.ice.width, 3, x, y, span + 1, step + 1);
   }
   ctx.globalAlpha = 1;
   const mist = ctx.createLinearGradient(0, horizon - H * .04, 0, horizon + H * .14);
-  mist.addColorStop(0, '#5a789000');
-  mist.addColorStop(.38, '#5a7890aa');
-  mist.addColorStop(1, '#25354500');
+  mist.addColorStop(0, '#3f4d5700');
+  mist.addColorStop(.38, '#3f4d57b0');
+  mist.addColorStop(1, '#1b222900');
   ctx.fillStyle = mist;
   ctx.fillRect(0, horizon - H * .04, W, H * .18);
   ctx.restore();
 }
 
-// Winter roadside atlas rectangles in source pixels, followed by width in world units.
-// Spruce, silver birch, utility pole, bus stop, snowed-in Lada, log cabin, pine bush, snowdrift, picket fence + sign.
+// Post-apocalyptic winter atlas rectangles in source pixels, followed by width in world units.
+// Dying spruce, dead birch with crow, leaning pole, ruined bus stop, burned Lada, collapsed shack,
+// dead bramble with frozen rat, dirty snowdrift with frozen stray dog, barbed-wire barricade + sign.
 const winterProps = [
-  [57, 4, 227, 333, 5.2], [405, 4, 213, 333, 4.6], [780, 4, 144, 333, 2.5],
-  [4, 395, 333, 232, 4.4], [345, 427, 333, 169, 4.0], [686, 383, 333, 256, 5.0],
-  [4, 719, 333, 267, 2.2], [345, 776, 333, 152, 3.6], [686, 719, 333, 267, 2.8],
+  [59, 4, 222, 333, 5.2], [368, 4, 287, 333, 5.0], [692, 4, 321, 333, 4.6],
+  [4, 396, 333, 230, 4.4], [345, 424, 333, 175, 4.0], [686, 397, 333, 228, 5.0],
+  [4, 732, 333, 240, 2.5], [345, 751, 333, 202, 3.0], [686, 715, 333, 274, 3.0],
 ];
 const winterLandmarks = [
-  [2, 0, 8, 2, 1, 6, 2, 0], // Сугробы: столбы, ели, берёзы, знак
-  [5, 2, 3, 1, 4, 8, 5, 2], // Старые избы: избы, остановка, Жигули, берёзы
-  [2, 3, 4, 2, 0, 8, 2, 4], // За котельной: столбы, остановка, Жигули, ели
-  [0, 1, 8, 0, 5, 1, 0, 2], // Белая мгла: густой хвойный лес, избы, знак
-  [2, 0, 5, 2, 3, 1, 0, 8], // Последний свет: столбы, ели, избы, остановка
+  [2, 0, 8, 2, 1, 8, 2, 0], // Сугробы: покосившиеся столбы, облезлые ели, колючка, вороны
+  [5, 2, 3, 1, 4, 8, 5, 2], // Старые избы: обгоревшие избы, разбитая остановка, сгоревшие Жигули
+  [2, 3, 4, 8, 0, 2, 4, 8], // За котельной: столбы, остановка, Жигули, колючая проволока
+  [0, 1, 8, 0, 5, 1, 0, 2], // Белая мгла: облезлый мёртвый лес, покосившиеся избы, знак
+  [2, 0, 5, 8, 3, 1, 4, 2], // Последний свет: столбы, разруха, мёртвые деревья, колючка
+  [8, 2, 4, 3, 8, 1, 5, 2], // Красная звезда: колючая проволока, сгоревшие машины, разруха
 ];
 function drawWinterProp(id, x, y, d, flip, scale = 1) {
   const [sx, sy, sw, sh, width] = winterProps[id];
   const w = W * (.31 / 1.8) * width * scale * d;
   const h = (w * sh) / sw;
   if (x + w / 2 < -20 || x - w / 2 > W + 20) return;
-  if (id !== 7) disc(x, y, w * .36, Math.max(1.5, w * .034), '#07142248');
+  if (id < 6) disc(x, y, w * .30, Math.max(1.5, w * .026), '#050a1038');
   ctx.save();
   ctx.translate(x, y);
   if (flip) ctx.scale(-1, 1);
@@ -515,27 +517,29 @@ function drawWinterProp(id, x, y, d, flip, scale = 1) {
   ctx.restore();
 }
 function drawWinter(g, xAt, yAt) {
-  const level = g.lv.index === 5 ? 4 : g.lv.index; // У шестого уровня тот же передний план, что у пятого.
+  const level = g.lv.index;
+  const marks = winterLandmarks[level % winterLandmarks.length];
   ctx.save();
-  const step = 2.7;
+  const step = 2.9;
   const first = Math.floor(g.dist / step);
-  for (let i = first + 35; i >= first; i--) {
+  for (let i = first + 33; i >= first; i--) {
     const zBase = i * step + 1.2 - g.dist;
     if (zBase < 1.8 || zBase > 98) continue;
-    // Outer winter forest wall framing the snowy road with rich 3D parallax.
+    // Outer bleak forest of scraggly dying spruces and gnarled dead crow trees.
     for (const side of [-1, 1]) {
       const seed = (i * 53 + level * 19 + (side > 0 ? 7 : 29)) % 97;
+      if (seed % 5 === 0) continue; // uneven desolate gaps instead of a neat wall
       const z = zBase + (seed % 11) * .12;
       if (z < 2 || z > 98) continue;
       const d = 6 / z;
       const treeId = level === 1 && seed % 7 === 0 ? 5 : seed % 3 === 0 ? 1 : 0;
-      const scale = .92 + (seed % 9) * .045;
-      const offset = 5.8 + (seed % 17) * .18;
+      const scale = .90 + (seed % 9) * .045;
+      const offset = 5.5 + (seed % 17) * .19;
       const x = xAt(side * offset, d), y = yAt(d);
       ctx.globalAlpha = cl((98 - z) / 54);
       drawWinterProp(treeId, x, y, d, (seed & 1) === 1, scale);
     }
-    // Near roadside shoulders: sculpted snowdrifts, frosted bushes, poles and landmarks.
+    // Near roadside shoulders: dead brambles with rats, frozen dogs, barbed wire, ruins & crooked poles.
     for (const side of [-1, 1]) {
       const n = i + (side > 0 ? 0 : 1);
       const seed = (n * 41 + level * 23 + (side > 0 ? 3 : 17)) % 101;
@@ -543,27 +547,33 @@ function drawWinter(g, xAt, yAt) {
       if (z < 2 || z > 94) continue;
       const d = 6 / z;
       const major = n % 3 === 0;
-      const id = major
-        ? winterLandmarks[level][Math.floor(n / 3 + (side < 0 ? 5 : 1)) % 8]
-        : seed % 5 < 3 ? 7 : 6;
+      let id;
+      if (major) {
+        id = marks[Math.floor(n / 3 + (side < 0 ? 5 : 1)) % 8];
+      } else {
+        const r = seed % 10;
+        if (r < 4) id = 6;        // dead thorny bush + frozen rat
+        else if (r < 6) id = 7;   // dirty snowdrift + frozen stray dog (spaced naturally)
+        else if (r === 6) id = 8; // barbed wire barricade
+        else continue;            // bleak open dirty snowbank
+      }
       const [, , , , width] = winterProps[id];
       const offset = id === 7
-        ? 3.7 + (seed % 7) * .14
+        ? 3.55 + (seed % 5) * .14
         : id === 2
-          ? 3.25
-          : 3.3 + width * .45 + (seed % 9) * .07;
+          ? 3.5
+          : 3.25 + width * .43 + (seed % 7) * .08;
       const x = xAt(side * offset, d), y = yAt(d);
-      // Orient poles & shelters inward toward the road; vary trees/drifts naturally.
       const flip = id === 2 || id === 3 || id === 4 ? side > 0 : (seed & 1) === 1;
       ctx.globalAlpha = cl((94 - z) / 48);
-      drawWinterProp(id, x, y, d, flip, id === 7 ? .95 + (seed % 5) * .07 : 1);
+      drawWinterProp(id, x, y, d, flip, id === 7 ? .92 + (seed % 4) * .06 : 1);
     }
   }
   ctx.globalAlpha = 1;
   const haze = ctx.createLinearGradient(0, H * .34, 0, H * .56);
-  haze.addColorStop(0, '#8fb8d600');
-  haze.addColorStop(.45, level === 3 ? '#b5d6eb58' : '#8fb8d628');
-  haze.addColorStop(1, '#58768f00');
+  haze.addColorStop(0, '#5a6b7500');
+  haze.addColorStop(.45, level === 3 ? '#7c8e9958' : '#53636d32');
+  haze.addColorStop(1, '#313d4600');
   ctx.fillStyle = haze;
   ctx.fillRect(0, H * .34, W, H * .22);
   ctx.restore();

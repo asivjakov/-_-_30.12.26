@@ -194,8 +194,10 @@ const vib = (ms) => {
 
 /* ================= ЛОГИКА ================= */
 const PZ = 2.6;
+const courierTiming = { aim: 0.52, flight: 0.48, approach: 1.32 };
 const throws = {
-  courier: { aim: 0.52, flight: 0.48, approach: 1.32 },
+  courier: courierTiming,
+  frost: courierTiming,
   drunk: { aim: 0.26, flight: 0.24, approach: 0.97 },
 };
 function warningVisible(shot) {
@@ -232,6 +234,8 @@ class Game {
       next: 34,
       delivery: null,
       until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
+      laneLockUntil: 0,
+      frostAt: 95,
       drunkUntil: 0,
       drunkAt: 235,
       nextThrower: 0,
@@ -282,6 +286,7 @@ class Game {
     this.coins++;
   }
   move(d) {
+    if (this.t < this.laneLockUntil) return;
     if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + (this.t < this.drunkUntil ? -d : d)));
   }
   die(killer) {
@@ -306,8 +311,13 @@ class Game {
     }
     if (shot.age >= shot.aim + shot.flight) {
       this.delivery = null;
-      if (this.t >= this.until.shield && Math.abs(this.px - shot.target) < 0.9) {
-        if (shot.owner.type === 'drunk') {
+      const hit = (shot.targets ?? [shot.target]).find(x => Math.abs(this.px - x) < 0.9);
+      if (this.t >= this.until.shield && hit !== undefined) {
+        if (shot.owner.type === 'frost') {
+          this.lane = Math.round(hit / 1.8) + 1;
+          this.laneLockUntil = this.t + 5;
+          vib([60, 50, 60]);
+        } else if (shot.owner.type === 'drunk') {
           this.drunkUntil = this.t + 5;
           vib([45, 50, 45]);
         } else this.die('pack');
@@ -377,7 +387,9 @@ class Game {
       const z = th.wz - this.dist;
       if (activeDt > 0 && throws[th.type] && !th.thrown && !this.delivery &&
           z > PZ && z - PZ <= closingSpeed * throws[th.type].approach) {
-        this.delivery = { ...throws[th.type], owner: th, target: laneX(this.lane), age: 0, launched: false };
+        const safeLane = th.type === 'frost' ? Math.floor(Math.random() * 3) : -1;
+        const targets = safeLane < 0 ? [laneX(this.lane)] : [0, 1, 2].filter(l => l !== safeLane).map(laneX);
+        this.delivery = { ...throws[th.type], owner: th, target: targets[0], targets, age: 0, launched: false };
         vib(35);
       }
       // Count down to the near edge of the hitbox, even on the fastest levels.
@@ -457,6 +469,14 @@ class Game {
     const heavyStart = lv.area ? 3 : 5;
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
+      if (lv.area === 'snow' && z >= this.frostAt && z < lv.length - 45) {
+        const lane = Math.floor(R() * 3);
+        this.things.push(this.zombie(z, lane, 'frost', 4, 3));
+        this.coinsAt(z, [lane]);
+        this.frostAt = z + 180 + R() * 40;
+        this.next += lv.gap + 22;
+        continue;
+      }
       // Space the officers beyond the duration of a whistle and leave a wave behind them.
       if (levelNumber >= 20 && z >= this.copAt && z < lv.length - 110) {
         const lane = Math.floor(R() * 3);

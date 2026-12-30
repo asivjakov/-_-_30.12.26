@@ -19,7 +19,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'soil', 'roadside', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'soil', 'roadside', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -222,6 +222,7 @@ function line(x, y, u, v, c, width) {
 // The officer uses a compact 4 × 2 sheet. Other characters use 8 × 8.
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
+  frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
   drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
   fat: { sheet: 'heavy', columns: 8, order: frames64 },
@@ -246,7 +247,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.fat || gait === gaits.cop ? 0.5 : 0.548),
+    -width * (gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h,
     width,
     h,
@@ -329,6 +330,13 @@ function drawEnemy(th, t, h, width, shot) {
     ctx.restore();
   }
   drawPose(gait, index, h, width);
+  if (th.type === 'frost' && !th.thrown) {
+    const lift = shot?.owner === th ? shot.age / shot.aim : 0;
+    for (const side of [-1, 1]) {
+      ctx.drawImage(art.gift, side * width * .32 - h * .12,
+        -h * (.56 + .32 * lift + side * sway * .045), h * .24, h * .24);
+    }
+  }
   if (th.hitT > 0) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha *= 0.75;
@@ -736,16 +744,17 @@ function world(g) {
   }
   const shot = g.delivery;
   if (shot) {
-    const x = xAt(shot.target, 1);
+    const gifts = shot.owner.type === 'frost';
     ctx.save();
     if (warningVisible(shot)) {
       ctx.fillStyle = '#ff370070';
-      ctx.fillRect(x - W * 0.135, H * 0.56, W * 0.27, H * 0.29);
+      for (const target of shot.targets)
+        ctx.fillRect(xAt(target, 1) - W * 0.135, H * 0.56, W * 0.27, H * 0.29);
     }
     ctx.fillStyle = '#ffcf36';
     ctx.font = 'bold ' + W * 0.043 + 'px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(shot.owner.type === 'drunk' ? '⚠  БУТЫЛКА · УВЕРНИСЬ' : '⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
+    ctx.fillText(gifts ? '⚠  ПОДАРКИ · УВЕРНИСЬ' : shot.owner.type === 'drunk' ? '⚠  БУТЫЛКА · УВЕРНИСЬ' : '⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
     ctx.restore();
   }
   const px = xAt(g.px, 1),
@@ -774,15 +783,19 @@ function world(g) {
   if (shot?.launched) {
     const u = cl((shot.age - shot.aim) / shot.flight);
     const d = depth(PZ + shot.distance * (1 - u));
-    const x = xAt(shot.owner.x * (1 - u) + shot.target * u, d);
-    const y = yAt(d) - unit * d * (1.24 - 0.65 * u + 1.6 * Math.sin(Math.PI * u));
-    const size = unit * d * 0.64;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(u * tau);
-    if (shot.owner.type === 'drunk') ctx.drawImage(vodka, -size / 6, -size / 2, size / 3, size);
-    else ctx.drawImage(art.pack, -size / 2, -size / 2, size, size);
-    ctx.restore();
+    const gifts = shot.owner.type === 'frost';
+    const y = yAt(d) - unit * d * ((gifts ? .91 : 1.24) - (gifts ? .32 : .65) * u + 1.6 * Math.sin(Math.PI * u));
+    const size = unit * d * (gifts ? .3 + .24 * u : .64);
+    for (const target of shot.targets) {
+      const side = target === shot.targets[0] ? -1 : 1;
+      const x = xAt(shot.owner.x * (1 - u) + target * u, d);
+      ctx.save();
+      ctx.translate(x + (gifts ? side * unit * d * .26 * (1 - u) : 0), y);
+      ctx.rotate(u * tau * (gifts ? side : 1));
+      if (shot.owner.type === 'drunk') ctx.drawImage(vodka, -size / 6, -size / 2, size / 3, size);
+      else ctx.drawImage(gifts ? art.gift : art.pack, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
   }
   drawPowers(g, px, py, unit, depth, xAt, yAt);
   const light = ctx.createRadialGradient(px, H * 0.57, W * 0.18, px, H * 0.57, H * 0.62);
@@ -821,6 +834,18 @@ function world(g) {
   } else {
     ctx.fillStyle = '#fff6';
     ctx.fill();
+  }
+  if (g.state === 'run' && g.t < g.laneLockUntil) {
+    const left = g.laneLockUntil - g.t;
+    ctx.save();
+    ctx.fillStyle = '#061729da';
+    ctx.fillRect(W * .19, H * .27, W * .62, W * .092);
+    ctx.fillStyle = '#a0eaff';
+    ctx.fillRect(W * .19, H * .27 + W * .092, W * .62 * left / 5, 3);
+    ctx.font = 'bold ' + W * .038 + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('❄  СМЕНА ПОЛОСЫ ЧЕРЕЗ ' + Math.ceil(left) + ' С', W / 2, H * .27 + W * .06);
+    ctx.restore();
   }
   if (g.state === 'run' && g.t < g.drunkUntil) doubleVision(g);
   if (g.state === 'run' && g.t >= g.whistleAt - 0.32 && g.t < g.whistleAt + 5) drawSignal(g);
@@ -948,8 +973,8 @@ function scream(t, w, h, killer) {
     ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
     return;
   }
-  if (killer === 'courier' || killer === 'drunk') {
-    const portrait = killer === 'drunk' ? art.drunkFace : art.courierFace;
+  if (killer === 'courier' || killer === 'drunk' || killer === 'frost') {
+    const portrait = killer === 'frost' ? art.frostFace : killer === 'drunk' ? art.drunkFace : art.courierFace;
     const width = Math.max(w + 18, h / 1.5) * (1 + t * .6);
     ctx.drawImage(portrait, (w - width) / 2 + shake, (h - width * 1.5) * .22, width, width * 1.5);
     return;

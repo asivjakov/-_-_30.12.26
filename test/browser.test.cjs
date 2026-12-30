@@ -588,7 +588,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   for (const file of ['engine.js','scene.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
-    fat:'heavy', courier:'courierFace', pack:'pack', drunk:'drunkFace'};
+    fat:'heavy', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
   for (const name of Object.values(portraits)) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
     vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);
@@ -623,4 +623,52 @@ test('A magazine is spent by its first shot, so dying does not refund it', () =>
   assert.equal(m.run("buyMags('pistol',50)"), false);
   assert.equal(m.run("buyMags('sawn',10)"), false);
   assert.deepEqual([m.load().coins, m.load().mags.rifle, m.load().mags.pistol], [25, 30, 50]);
+});
+
+test('Ded Moroz spawns from the first winter level and only in winter', () => {
+  const {run} = model();
+  assert.ok(run(`Object.values(routes).every(route => route.levels.every(lv => {
+    const g = new Game(lv);
+    g.dist = lv.length;
+    g.spawn();
+    return g.things.some(z => z.type === 'frost') === (lv.area === 'snow');
+  }))`));
+});
+
+test('Gifts share courier timing and lock only the two targeted lanes for five seconds', () => {
+  for (const safe of [0,1,2]) for (const lane of [0,1,2]) {
+    const {run} = model();
+    run(`const g = new Game(routes.snow.levels[0]);
+      g.next = Infinity;
+      const z = g.zombie(PZ + 14, 0, 'frost', 4, 3);
+      g.things = [z];
+      g.lane = ${lane}; g.px = laneX(g.lane);
+      Math.random = () => (${safe} + .5) / 3;
+      g.update(.01);
+      const shot = g.delivery;`);
+    assert.ok(run(`shot.targets.length === 2 && new Set(shot.targets).size === 2 &&
+      !shot.targets.includes(laneX(${safe})) &&
+      ['aim','flight','approach'].every(key => shot[key] === throws.courier[key])`));
+    assert.ok(run('g.updateDelivery(.51); !shot.launched'));
+    assert.ok(run('g.updateDelivery(.01); shot.launched && z.thrown'));
+    assert.ok(run('g.updateDelivery(.48); !g.delivery && g.state === "run"'));
+    if (lane === safe) {
+      assert.equal(run('g.laneLockUntil'), 0);
+    } else {
+      assert.ok(run(`g.t += 4.999; g.move(${lane === 2 ? -1 : 1}); g.lane === ${lane}`));
+      assert.ok(run(`g.t = g.laneLockUntil; g.move(${lane === 2 ? -1 : 1}); g.lane !== ${lane}`));
+    }
+  }
+});
+
+test('Shield blocks gifts and killing Ded Moroz before release interrupts both throws', () => {
+  for (const action of ['g.until.shield = 5', 'z.dieT = 0']) {
+    const {run} = model();
+    assert.ok(run(`const g = new Game(routes.snow.levels[0]);
+      const z = g.zombie(PZ + 14, 0, 'frost', 4, 3);
+      g.delivery = {...throws.frost, owner:z, targets:[0,1.8], age:0, launched:false};
+      ${action};
+      g.updateDelivery(1);
+      g.laneLockUntil === 0 && !g.delivery && !!z.thrown === (z.dieT < 0)`));
+  }
 });

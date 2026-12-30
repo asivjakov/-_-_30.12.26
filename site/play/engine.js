@@ -185,6 +185,7 @@ const powers = {
   volley: { name: 'Град стрел', seconds: 0.6, tip: 'Залп по всему ряду впереди' },
   magnet: { name: 'Магнит', seconds: 15, tip: 'Монеты со всех полос · 15 с' },
 };
+const powerCooldown = 5;
 const powerIds = Object.keys(powers);
 const charges = id => SV.powers?.[id] ?? 0;
 
@@ -225,9 +226,13 @@ class Game {
       tracers: [],
     });
   }
+  powerWait(id) {
+    const end = this.until[id];
+    return end ? Math.max(0, end + powerCooldown - this.t) : 0;
+  }
   usePower(id) {
     if (this.demo || this.state !== 'run' || !powerIds.includes(id) ||
-        charges(id) < 1 || this.until[id] > this.t) return false;
+        charges(id) < 1 || this.powerWait(id) > 0) return false;
     SV.powers[id]--;
     save();
     this.until[id] = this.t + powers[id].seconds;

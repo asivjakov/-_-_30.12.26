@@ -560,3 +560,14 @@ test('Every charge bundle receives its proportional weight and 1–3 types are e
     assert.equal(p.powers.length,n);
   }
 });
+
+test('Each power independently locks for five seconds after its effect ends', () => {
+  for (const id of ['shield', 'slow', 'volley', 'magnet']) {
+    const {run} = model({powers:{shield:2, slow:2, volley:2, magnet:2}});
+    assert.ok(run(`const g = new Game(LV[0]), id = '${id}'; g.usePower(id)`));
+    assert.ok(run('g.t = g.until[id]; g.powerWait(id) === 5 && !g.usePower(id)'));
+    assert.ok(run('g.usePower(powerIds.find(key => key !== id))'));
+    assert.ok(run('g.t += 4.999; !g.usePower(id) && charges(id) === 1'));
+    assert.ok(run('g.t = g.until[id] + 5; g.usePower(id) && charges(id) === 0'));
+  }
+});

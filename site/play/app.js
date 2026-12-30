@@ -249,11 +249,13 @@ function renderPowers() {
   powerBar.hidden = game.state !== 'run';
   for (const button of powerBar.children) {
     const id = button.dataset.power, left = game.until[id] - game.t;
-    const label = left > 0 ? (id === 'volley' ? '⚡' : Math.ceil(left) + 'с') : '×' + charges(id);
+    const wait = game.powerWait(id);
+    const label = left > 0 ? (id === 'volley' ? '⚡' : Math.ceil(left) + 'с')
+      : wait > 0 ? '↻' + Math.ceil(wait) + 'с' : '×' + charges(id);
     if (button.firstChild.textContent === label) continue;
     button.firstChild.textContent = label;
     button.classList.toggle('active', left > 0);
-    button.disabled = left > 0 || !charges(id);
+    button.disabled = wait > 0 || !charges(id);
     button.setAttribute('aria-label', powers[id].name + ' ' + label);
   }
 }
@@ -328,7 +330,7 @@ function doPause() {
     '#fff',
     [`<div class="power-guide">${powerIds.map(id =>
       `<div><i class="badge ${id}"></i><span>${powers[id].name} ×${charges(id)}<small>${powers[id].tip}</small></span></div>`
-    ).join('')}<small>Заряды выпадают из сундуков</small></div>`],
+    ).join('')}<small>После действия каждой ульты — ${powerCooldown} с на перезарядку. Заряды выпадают из сундуков.</small></div>`],
     [
       [
         'Продолжить',

@@ -10,15 +10,54 @@ const CAN_PACKS = [
 const AD_CANS = 1,
   AD_LIMIT = 3; // роликов в день
 
-// Площадка с оплатой и рекламой (например, Яндекс Игры). Каждый метод возвращает Promise<boolean>,
-// true — деньги получены или ролик досмотрен. Пока площадки нет, кнопки показывают «Скоро».
-// В тестовом режиме (/play/?test) ничего не списывается, а прогресс хранится отдельно.
-const platform = TEST
-  ? {
-      buy: async (pack) => confirm(`ТЕСТ. Деньги не списываются.\nКупить ${pack.cans} банок за ${pack.price}?`),
-      ad: () => new Promise((done) => setTimeout(() => done(true), 2000)),
-    }
-  : null;
+// Оплата и реклама. Каждый метод возвращает Promise<boolean>: true — деньги получены или ролик
+// досмотрен. Рекламой пока служит свой ролик art/ad.mp4, на площадке (например, Яндекс Игры) его
+// заменит её реклама. Оплаты ещё нет, поэтому у пакетов «Скоро». В тестовом режиме (/play/?test)
+// деньги не списываются, а прогресс хранится отдельно.
+const platform = {
+  buy: TEST
+    ? async (pack) => confirm(`ТЕСТ. Деньги не списываются.\nКупить ${pack.cans} банок за ${pack.price}?`)
+    : null,
+  ad: showClip,
+};
+// Ролик на весь экран. Перемотать нельзя, закрыть можно, но тогда без награды
+function showClip() {
+  return new Promise((resolve) => {
+    const box = $('clip'),
+      video = $('clip-video');
+    const resume = () => {
+      if (document.hidden) video.pause();
+      else video.play().catch(() => {});
+    };
+    const finish = (watched) => {
+      document.removeEventListener('visibilitychange', resume);
+      video.onended = video.onerror = video.ontimeupdate = video.onclick = null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      box.hidden = true;
+      resolve(watched);
+    };
+    $('clip-left').textContent = 'Загрузка…';
+    video.ontimeupdate = () => {
+      if (video.duration) $('clip-left').textContent = 'Банка через ' + Math.ceil(video.duration - video.currentTime) + ' с';
+    };
+    video.onended = () => finish(true);
+    video.onerror = () => finish(false);
+    video.onclick = resume;
+    $('clip-close').onclick = () => finish(false);
+    document.addEventListener('visibilitychange', resume);
+    box.hidden = false;
+    video.muted = !SV.sound;
+    video.src = 'art/ad.mp4?v=1';
+    video.play().catch(() => {
+      // браузер не дал включить звук без нажатия
+      if (box.hidden) return;
+      video.muted = true;
+      video.play().catch(() => {});
+    });
+  });
+}
 
 const adsLeft = (t = day()) => AD_LIMIT - (SV.ads.day === t ? SV.ads.n : 0);
 function addCans(n) {
@@ -33,12 +72,12 @@ function buyChest(type) {
   return true;
 }
 async function buyPack(pack) {
-  if (!platform || !(await platform.buy(pack))) return false;
+  if (!platform.buy || !(await platform.buy(pack))) return false;
   addCans(pack.cans);
   return true;
 }
 async function watchAd() {
-  if (!platform || adsLeft() < 1 || !(await platform.ad())) return false;
+  if (adsLeft() < 1 || !(await platform.ad())) return false;
   const t = day();
   if (adsLeft(t) < 1) return false;
   SV.ads = { day: t, n: SV.ads.day === t ? SV.ads.n + 1 : 1 };
@@ -73,17 +112,15 @@ function renderShop(note = '') {
     .join('');
   $('packs').innerHTML = CAN_PACKS.map(
     (pack, i) =>
-      `<button data-pack="${i}" ${platform && !busy ? '' : 'disabled'}><span>${can}</span><b>${pack.cans} банок</b><em>${platform ? pack.price : 'Скоро'}</em></button>`,
+      `<button data-pack="${i}" ${platform.buy && !busy ? '' : 'disabled'}><span>${can}</span><b>${pack.cans} банок</b><em>${platform.buy ? pack.price : 'Скоро'}</em></button>`,
   ).join('');
   const left = adsLeft();
-  $('ad').disabled = !platform || busy || left < 1;
+  $('ad').disabled = busy || left < 1;
   $('ad').innerHTML = busy
     ? 'Подождите…'
-    : !platform
-      ? `Реклама за ${AD_CANS} банку · Скоро`
-      : left
-        ? `Смотреть рекламу · +${AD_CANS} ${can} <small>ещё ${left} сегодня</small>`
-        : 'Реклама закончилась · До завтра';
+    : left
+      ? `Смотреть рекламу · +${AD_CANS} ${can} <span>· ещё ${left}</span>`
+      : 'Реклама закончилась · До завтра';
   $('shop-note').textContent = note;
 }
 $('chest-shop').onclick = (e) => {
@@ -102,7 +139,7 @@ $('chest-shop').onclick = (e) => {
   show('loot');
   $('loot').scrollTop = $('loot').scrollHeight;
 };
-async function pay(action, cans) {
+async function pay(action, cans, failed) {
   if (busy) return;
   busy = true;
   asked = null;
@@ -115,15 +152,15 @@ async function pay(action, cans) {
   }
   busy = false;
   if (ok) sound('coin');
-  renderShop(ok ? `Получено банок: ${cans}` : 'Не получилось. Банки не начислены');
+  renderShop(ok ? `Получено банок: ${cans}` : failed);
 }
 $('packs').onclick = (e) => {
   const button = e.target.closest('[data-pack]');
   if (!button || button.disabled) return;
   const pack = CAN_PACKS[+button.dataset.pack];
-  pay(() => buyPack(pack), pack.cans);
+  pay(() => buyPack(pack), pack.cans, 'Не получилось. Банки не начислены');
 };
-$('ad').onclick = () => pay(watchAd, AD_CANS);
+$('ad').onclick = () => pay(watchAd, AD_CANS, 'Ролик не досмотрен, банка не начислена');
 document.querySelectorAll('.cans-btn').forEach((button) => {
   button.onclick = () => {
     if (spinning) return;

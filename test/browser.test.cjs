@@ -401,9 +401,15 @@ test('Chests cost canned stew, cans come only from the platform', async () => {
   assert.deepEqual(m.load().chests, ['legendary']);
   // без площадки банки не начисляются
   assert.equal(await m.run('buyPack(CAN_PACKS[0])'), false);
+  // недосмотренный ролик не даёт ничего, досмотренный — одну банку, не больше трёх в день
+  m.run('platform.ad = async () => false');
   assert.equal(await m.run('watchAd()'), false);
+  assert.equal(m.load().cans, 4);
+  m.run('platform.ad = async () => true');
+  for (let i = 0; i < 5; i++) assert.equal(await m.run('watchAd()'), i < 3);
+  assert.equal(m.load().cans, 7);
   // ни победы, ни сундуки, ни ежедневный бонус банок не дают
   m.run("claim(1);SV.chests=['common','rare','epic','legendary'];for(let i=0;i<4;i++)drawPrize()");
-  assert.equal(m.load().cans, 4);
+  assert.equal(m.load().cans, 7);
   assert.equal(m.run('SKINS.some((s) => "price" in s)'), false);
 });

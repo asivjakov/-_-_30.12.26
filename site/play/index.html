@@ -7,7 +7,7 @@
     <link rel="icon" href="art/zombie.webp" />
     <title>Не оглядывайся</title>
     <link rel="preload" href="art/RussoOne-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css?v=73" />
+    <link rel="stylesheet" href="style.css?v=74" />
   </head>
   <body>
     <svg hidden>
@@ -158,13 +158,18 @@
         </div>
       </div>
 
+      <div id="clip" role="dialog" aria-label="Реклама" hidden>
+        <video id="clip-video" playsinline preload="none"></video>
+        <span id="clip-left"></span>
+        <button id="clip-close" aria-label="Закрыть без награды">✕</button>
+      </div>
       <aside hidden id="storage">Браузер блокирует сохранение прогресса</aside>
     </main>
     <script src="engine.js?v=72"></script>
     <script src="guns.js"></script>
     <script src="scene.js?v=71"></script>
     <script src="rewards.js?v=73"></script>
-    <script src="shop.js?v=73"></script>
+    <script src="shop.js?v=74"></script>
     <script src="app.js?v=73"></script>
   </body>
 </html>

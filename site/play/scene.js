@@ -129,14 +129,14 @@ function line(x, y, u, v, c, width) {
   ctx.strokeStyle = c;
   ctx.stroke();
 }
-// Most atlases are 6 × 2. The two-lane enemy uses 4 × 3. Order by footfall, not just by cell:
-// the high knee of the next stride comes before the opposite heel lands.
+// All gait atlases are 8 × 6 (48 sequential frames per stride cycle).
+const frames48 = Array.from({ length: 48 }, (_, i) => i);
 const gaits = {
-  fat: { sheet: 'heavy', columns: 4, order: [0, 1, 6, 2, 3, 4, 5, 11, 10, 7, 8, 9] },
-  hero: { sheet: 'hero', order: [1, 2, 3, 11, 4, 5, 6, 7, 8, 9, 0, 10] },
-  walker: { sheet: 'walker', order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
-  runner: { sheet: 'dash', order: [0, 1, 2, 3, 10, 11, 6, 7, 8, 9, 4, 5] },
-  babka: { sheet: 'granny', order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  fat: { sheet: 'heavy', columns: 8, order: frames48 },
+  hero: { sheet: 'hero', columns: 8, order: frames48 },
+  walker: { sheet: 'walker', columns: 8, order: frames48 },
+  runner: { sheet: 'dash', columns: 8, order: frames48 },
+  babka: { sheet: 'granny', columns: 8, order: frames48 },
 };
 const tau = Math.PI * 2;
 function pose(gait, cycle) {
@@ -144,7 +144,7 @@ function pose(gait, cycle) {
 }
 function drawPose(gait, index, h, width = (h * 2) / 3) {
   const img = art[gait.sheet];
-  const columns = gait.columns ?? 6,
+  const columns = gait.columns ?? 8,
     w = img.width / columns,
     row = (img.height * columns) / gait.order.length;
   // Slight inset keeps adjacent cells out of the bilinear filter at small sizes.
@@ -196,9 +196,7 @@ function drawEnemy(th, t, h, width) {
   const stagger = th.hitT > 0 ? (th.seed > 0.5 ? 1 : -1) * th.hitT * 1.7 : 0;
   ctx.rotate(limp * sway + turn * 0.18 + death * 1.2 + stagger);
   if (th.hitT > 0) ctx.scale(1 + th.hitT * 0.5, 1 - th.hitT * 0.5);
-  // Mirror the second half of the heavy gait so the other boot leads.
-  const reverse = th.fat && cycle % 1 >= 0.5;
-  if (th.seed > 0.5 !== reverse) ctx.scale(-1, 1);
+  if (th.seed > 0.5) ctx.scale(-1, 1);
   drawPose(gait, index, h, width);
   if (th.hitT > 0) {
     ctx.globalCompositeOperation = 'lighter';
@@ -440,8 +438,10 @@ function scream(t, w, h, killer) {
   if (killer === 'fat') {
     // у гиганта нет портрета: берём крупно один кадр из его анимации
     const img = art.heavy,
-      cw = img.width / 4,
-      chh = img.height / 3,
+      columns = gaits.fat.columns ?? 8,
+      rows = gaits.fat.order.length / columns,
+      cw = img.width / columns,
+      chh = img.height / rows,
       size = w * (2.0 + t * 0.7);
     ctx.drawImage(img, 1, 1, cw - 2, chh - 2, (w - size) / 2 + shake, h * 0.07, size, size);
     return;

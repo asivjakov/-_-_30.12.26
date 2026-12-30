@@ -102,7 +102,7 @@ test('Each weapon gains ammo, faster reload and a shorter shot interval after re
     assert.equal(loaded.run('g.ammo===g.weapon.mag-1'), true);
   }
 });
-test('Each gait uses 12 cells, loops, and stays in bounds across different refresh rates', () => {
+test('Each gait uses 48 cells, loops, and stays in bounds across different refresh rates', () => {
   const canvas = {
     clientWidth: 390,
     clientHeight: 844,
@@ -121,17 +121,17 @@ test('Each gait uses 12 cells, loops, and stays in bounds across different refre
   for (const gait of ['hero', 'runner', 'walker', 'babka', 'fat']) {
     const sheet = run('gaits.' + gait + '.sheet');
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', sheet + '.webp')));
-    const poses = run('Array.from({length:12},(_,i)=>pose(gaits.' + gait + ',(i+.5)/12))');
+    const poses = run('Array.from({length:48},(_,i)=>pose(gaits.' + gait + ',(i+.5)/48))');
     assert.deepEqual(
       [...poses].sort((a, b) => a - b),
-      Array.from({ length: 12 }, (_, i) => i),
+      Array.from({ length: 48 }, (_, i) => i),
     );
     for (const fps of [30, 60, 120]) {
       const frames = run(
         'Array.from({length:1+2*' + fps + '},(_,i)=>pose(gaits.' + gait + ',i/' + fps + '))',
       );
       assert.equal(frames[0], frames.at(-1));
-      assert.ok(frames.every((n) => n >= 0 && n < 12));
+      assert.ok(frames.every((n) => n >= 0 && n < 48));
     }
   }
   assert.ok(

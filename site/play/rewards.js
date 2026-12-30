@@ -160,13 +160,18 @@ function dailyCheck() {
   rewardFlow('ДЕНЬ ' + (i + 1), 'Ежедневный бонус: +' + daily[i] + ' монет', () => show('menu'));
   return true;
 }
+// Что может лежать в сундуке, без вероятностей. Скин указан, только если его ещё можно получить.
+// Когда сундуки начнут продаваться за деньги, площадки могут потребовать показать шансы
 function chestText(type) {
-  const { skin, tier, coins } = CHESTS[type],
-    range = `${coins[0]}–${coins.at(-1)} монет`;
-  const skinPct = lockedSkins(type).length ? Math.round(skin * 100) : 0;
-  const coinPct = 100 - powerCap(type) - skinPct;
-  const skinLine = skinPct ? `${RARITY[tier].name} скин ${skinPct}%\n` : '';
-  return skinLine + `${range} · ${coinPct}%\n1–3 разные ульты · ${powerCap(type)}%`;
+  const { tier, coins } = CHESTS[type];
+  return [
+    'Может выпасть:',
+    lockedSkins(type).length && `${RARITY[tier].name} скин`,
+    `${coins[0]}–${coins.at(-1)} монет`,
+    '1–3 разные ульты',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 const reelStart = 3, reelStop = 16;
 const reelAt = i => 'translateX(' + (-39 - 84 * i) + 'px)';

@@ -672,3 +672,11 @@ test('Shield blocks gifts and killing Ded Moroz before release interrupts both t
       g.laneLockUntil === 0 && !g.delivery && !!z.thrown === (z.dieT < 0)`));
   }
 });
+
+test('Chest descriptions list contents without odds', () => {
+  const m = model();
+  for (const type of ['common', 'rare', 'epic', 'legendary']) assert.doesNotMatch(m.run(`chestText('${type}')`), /%|шанс/i);
+  assert.equal(m.run("chestText('common')"), 'Может выпасть:\nРедкий скин\n5–30 монет\n1–3 разные ульты');
+  m.run("SV.skins.pistol=['std','rust']");
+  assert.equal(m.run("chestText('common')"), 'Может выпасть:\n5–30 монет\n1–3 разные ульты');
+});

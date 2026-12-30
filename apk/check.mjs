@@ -25,7 +25,7 @@ async function connect() {
       const ws = new WebSocket(page.webSocketDebuggerUrl);
       await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
       let id = 0;
-      return (expression) =>
+      return (expression, awaitPromise = false) =>
         new Promise((resolve) => {
           const mine = ++id,
             timer = setTimeout(() => resolve('НЕТ ОТВЕТА'), 40000);
@@ -35,7 +35,7 @@ async function connect() {
             clearTimeout(timer);
             resolve(d.result?.exceptionDetails?.exception?.description ?? d.result?.result?.value);
           });
-          ws.send(JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, returnByValue: true, userGesture: true } }));
+          ws.send(JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise, userGesture: true } }));
         });
     } catch {
       await wait(2000);
@@ -44,6 +44,7 @@ async function connect() {
   throw Error('приложение не отвечает');
 }
 async function launch() {
+  await wait(5000);
   adb('shell', 'am', 'start', '-n', APP + '/.MainActivity');
   const run = await connect();
   let state;
@@ -52,19 +53,18 @@ async function launch() {
     await wait(2000);
     state = await run('[ready, $("run").textContent, scr].join("|")');
   } while (!String(state).startsWith('true') && !String(state).includes('Повторить') && Date.now() - t < 90000);
+  log('на экране', text('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity.*/)?.[0] ?? '?');
   log('загрузка', state, Math.round((Date.now() - t) / 1000) + ' с');
   return run;
 }
 try {
-  adb('shell', 'wm', 'size', '540x1200');
-  adb('shell', 'wm', 'density', '210');
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   log('установка', text('install', 'ne-oglyadyvaysya.apk'));
   adb('logcat', '-c');
   let run = await launch();
   await wait(3000);
   shot('01-start');
-  log('экран', await run('[innerWidth, innerHeight, navigator.userAgent.match(/Chrome.[0-9]+/)[0], !!drawYard, Object.keys(art).length, Object.keys(gunArt).length].join("|")'));
+  log('экран', await run('[innerWidth, innerHeight, devicePixelRatio, $("stage").clientWidth, $("stage").clientHeight, document.body.clientHeight, navigator.userAgent.match(/Chrome.[0-9]+/)[0], !!drawYard, Object.keys(art).length, Object.keys(gunArt).length].join("|")'));
   await run('$("open").click()');
   await wait(6000);
   shot('02-chest');
@@ -87,8 +87,9 @@ try {
   await run('start(0)');
   await wait(2500);
   shot('06-run');
+  log('кадров за секунду', await run('new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t<2000?requestAnimationFrame(f):r(n/2)})()})', true));
   const lane = await run('game.lane');
-  adb('shell', 'input', 'swipe', '400', '600', '80', '600', '300');
+  adb('shell', 'input', 'swipe', '800', '1200', '200', '1200', '300');
   await wait(1500);
   log('свайп: ряд был, стал', lane, await run('game.lane'), 'состояние', await run('[game.state, game.t.toFixed(1)].join("|")'));
   adb('shell', 'input', 'keyevent', '4');

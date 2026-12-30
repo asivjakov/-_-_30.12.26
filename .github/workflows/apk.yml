@@ -43,7 +43,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          script: timeout 420 node apk/check.mjs
+          script: timeout 540 node apk/check.mjs
       - name: Положить APK и скриншоты в ветку apk-build
         if: always()
         run: |

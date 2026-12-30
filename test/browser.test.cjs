@@ -428,11 +428,12 @@ test('Campaign introduces runners at 2, grannies at 3 and heavies at 5', () => {
   assert.equal(run("firstEnemy(routes.forest.levels[0])"), 'runner');
 });
 
-test('An ad follows every third loss, also across reloads', () => {
+test('Loss ads are off, but can follow every third loss across reloads', () => {
   const m = model();
-  assert.equal(m.run('Array.from({ length: 7 }, countLoss).map(Number).join("")'), '0010010');
+  assert.equal(m.run('Array.from({ length: 9 }, () => countLoss()).some(Boolean)'), false);
+  assert.equal(m.run('Array.from({ length: 7 }, () => countLoss(3)).map(Number).join("")'), '0010010');
   m.run('save()');
-  assert.equal(model(m.load()).run('[countLoss(), countLoss()].map(Number).join("")'), '01');
+  assert.equal(model(m.load()).run('[countLoss(3), countLoss(3)].map(Number).join("")'), '01');
 });
 test('Preview always contains powers and respects the cap even with a winning power card', () => {
   const {run}=model({chests:['rare']});

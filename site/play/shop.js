@@ -9,7 +9,7 @@ const CAN_PACKS = [
 ];
 const AD_CANS = 1,
   AD_LIMIT = 3, // роликов в день
-  LOSSES_PER_AD = 3, // реклама после каждого третьего проигрыша
+  LOSSES_PER_AD = 0, // реклама после каждого N-го проигрыша, 0 — выключена
   SKIP_AFTER = 5; // через сколько секунд её можно закрыть
 
 // Оплата и реклама. Каждый метод возвращает Promise<boolean>: true — деньги получены или ролик
@@ -24,9 +24,10 @@ const platform = {
   interstitial: () => showClip(SKIP_AFTER), // после проигрышей, без награды
 };
 // Считать проигрыши. true — пора показать рекламу
-function countLoss() {
+function countLoss(every = LOSSES_PER_AD) {
+  if (!every) return false;
   SV.losses++;
-  const show = SV.losses >= LOSSES_PER_AD;
+  const show = SV.losses >= every;
   if (show) SV.losses = 0;
   return show;
 }

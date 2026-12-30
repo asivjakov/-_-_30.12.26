@@ -5,7 +5,7 @@ on:
     branches: [apk-web]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -39,8 +39,10 @@ jobs:
           profile: pixel_6
           disable-animations: false
           script: bash apk/check.sh
-      - uses: actions/upload-artifact@v4
+      - name: Положить APK и скриншоты в ветку apk-build
         if: always()
-        with:
-          name: check
-          path: shots
+        run: |
+          mkdir out && cp -r ne-oglyadyvaysya.apk shots out/ || true
+          cd out && git init -q -b apk-build && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Сборка ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk-build

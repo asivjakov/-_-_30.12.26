@@ -385,7 +385,7 @@ class Game {
         continue;
       }
       // Keep ranged attacks apart even during a whistle sprint.
-      if (levelNumber >= 25 && z >= this.drunkAt && z >= this.nextThrower && z < lv.length - 50) {
+      if (levelNumber >= 13 && z >= this.drunkAt && z >= this.nextThrower && z < lv.length - 50) {
         const lane = Math.floor(R() * 3);
         this.things.push(this.zombie(z, lane, 'drunk', 4, 4));
         this.coinsAt(z, [lane]);
@@ -415,7 +415,7 @@ class Game {
         const l = Math.floor(R() * 3);
         const granny = this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5));
         // Same sprite, hit points and running speed. Only the lane change differs.
-        granny.superBabka = levelNumber >= 15 && ++this.grannyCount % 3 === 2;
+        granny.superBabka = levelNumber >= 16 && ++this.grannyCount % 3 === 2;
         this.things.push(granny);
         this.coinsAt(z, [l]);
       } else {

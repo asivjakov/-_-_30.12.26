@@ -276,7 +276,7 @@ test('Super granny avoids both lanes of a nearby heavy zombie', () => {
   `), true);
 });
 
-test('Courier unlocks at level 10 and super granny at 15 in each route', () => {
+test('Courier unlocks at level 10 and super granny at 16 in each route', () => {
   const { run } = model();
   // Force eligible granny waves so random rolls cannot hide a threshold error.
   run('Math.random = () => 0.5');
@@ -290,7 +290,7 @@ test('Courier unlocks at level 10 and super granny at 15 in each route', () => {
     }))
   `)) {
     assert.equal(courier, area === 'alley' && index >= 9, area + ' courier ' + index);
-    assert.equal(superGranny, area === 'alley' && index >= 14, area + ' granny ' + index);
+    assert.equal(superGranny, area === 'alley' && index >= 15, area + ' granny ' + index);
   }
 });
 
@@ -344,15 +344,15 @@ test('A boosted runner cannot skip the player at 20 fps', () => {
   `), 'runner');
 });
 
-test('Bottle throwers appear only from level 25', () => {
+test('Bottle throwers appear only from level 13', () => {
   const { run } = model();
-  for (const index of [23,24,29]) {
+  for (const index of [11,12,29]) {
     assert.equal(run(`(() => {
       const g = new Game(LV[${index}]);
       g.dist = g.lv.length;
       g.spawn();
       return g.things.some(t => t.type === 'drunk');
-    })()`), index >= 24);
+    })()`), index >= 12);
   }
 });
 

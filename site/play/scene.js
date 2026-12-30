@@ -14,12 +14,12 @@ function resize() {
 }
 resize();
 addEventListener('resize', resize);
-const winterSkies = ['snow', 'town', 'plant', 'radar', 'relay'];
+const winterSkies = ['frostworks', 'town', 'plant', 'radar', 'relay'];
 async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes), ...winterSkies.slice(1), 'ice', 'fence', 'soil', 'roadside', 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'fence', 'soil', 'roadside', 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'sand' ? 81 : winterSkies.includes(name) || name === 'fence' ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -617,6 +617,16 @@ function world(g) {
   const xAt = (x, d) => W * (0.5 - 0.025 * lane + ((x / 1.8) * 0.31 - lane * 0.05) * d);
   const yAt = (d) => H * (0.44 + bob + 0.37 * d);
   const unit = Math.min(W * 0.46, H * 0.218);
+  if (location === 'snow' && g.lv.index === 0) {
+    // Bridge the fixed gap in the skyline and the moving vanishing point.
+    const x = xAt(0, 0), y = yAt(0), radius = W * .15;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    glow.addColorStop(0, '#e1f6ffff');
+    glow.addColorStop(.32, '#b8daed99');
+    glow.addColorStop(1, '#91bad600');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
   if (location === 'sand') drawSteppe(g, xAt, yAt);
   for (const x of [-0.9, 0.9]) {
     line(xAt(x, 0.1), yAt(0.1), xAt(x, 1.6), yAt(1.6), '#fff3', 1);

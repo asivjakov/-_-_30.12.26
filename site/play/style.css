@@ -1342,11 +1342,32 @@ hr {
 #powers button:active:enabled { transform: scale(.92); }
 #hint { right: 64px; left: 6px; width: auto; }
 .power-guide { text-align: left; font-size: 15px; }
-.power-guide div, #extra { display: flex; align-items: center; gap: 10px; margin: 8px auto; }
+.power-guide div { display: flex; align-items: center; gap: 10px; margin: 8px auto; }
 .power-guide small { letter-spacing: 0; text-transform: none; display: block; color: #b6bfc1; font-size: 12px; }
-.power-guide i, #extra i { width: 36px; height: 36px; flex-shrink: 0; }
-#extra { flex-wrap: wrap; justify-content: center; color: #ffd178; font-size: 14px; }
-#extra span { display: flex; align-items: center; gap: 5px; }
+.power-guide i { width: 36px; height: 36px; flex-shrink: 0; }
 #game:has(#panel:not([hidden])) :is(#powers, #hint, #beg) { visibility: hidden; }
 #panel:has(.power-guide) { align-content: safe center; background: #04090ceb; }
 #strip .badge { width: 42px; height: 42px; }
+
+#slot.preview:after { display: none; }
+#strip .power-card {
+  background: linear-gradient(150deg,#24434a,#0d181b);
+  box-shadow: inset 0 -3px #68cfc7;
+  color: #d3fff8;
+  padding: 3px;
+  font-variant-numeric: tabular-nums;
+}
+#strip .power-card span { display: flex; align-items: center; gap: 5px; }
+#strip .power-card span:only-child { flex-direction: column; gap: 2px; }
+#strip .power-card span:not(:only-child) .badge { width: 22px; height: 22px; }
+#strip .power-card span:first-child:nth-last-child(2) .badge,
+#strip .power-card span:first-child:nth-last-child(2) ~ span .badge { width: 30px; height: 30px; }
+@media (max-height: 760px) {
+  #loot.reward #rhead { margin: 0 0 6px; }
+  #loot.reward #rtitle { font-size: 24px; }
+  #loot.reward #rsub { font-size: 13px; margin: 2px 0; }
+  #loot.reward #chest { margin: 16px auto 24px; scale: .8; }
+  #loot.reward #count { font-size: 14px; margin: 6px auto; }
+  #loot.reward #info { font-size: 13px; margin: 8px auto; }
+  #loot.reward #open { min-height: 44px; }
+}

@@ -88,14 +88,16 @@ try {
   await wait(2500);
   shot('06-run');
   const lane = await run('game.lane');
-  adb('shell', 'input', 'swipe', '350', '600', '120', '600', '120');
-  await wait(700);
+  adb('shell', 'input', 'swipe', '400', '600', '80', '600', '300');
+  await wait(1500);
   log('свайп: ряд был, стал', lane, await run('game.lane'), 'состояние', await run('[game.state, game.t.toFixed(1)].join("|")'));
   adb('shell', 'input', 'keyevent', '4');
   await wait(1500);
   shot('07-pause');
   log('назад в забеге: пауза', await run('paused'));
   await run('SV.coins = 777; save()');
+  adb('shell', 'input', 'keyevent', '3');
+  await wait(6000);
   adb('shell', 'am', 'force-stop', APP);
   await wait(1500);
   run = await launch();

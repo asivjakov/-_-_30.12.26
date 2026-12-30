@@ -8,7 +8,9 @@ const CAN_PACKS = [
   { id: 'cans100', cans: 100, price: '599 ₽' },
 ];
 const AD_CANS = 1,
-  AD_LIMIT = 3; // роликов в день
+  AD_LIMIT = 3, // роликов в день
+  LOSSES_PER_AD = 3, // реклама после каждого третьего проигрыша
+  SKIP_AFTER = 5; // через сколько секунд её можно закрыть
 
 // Оплата и реклама. Каждый метод возвращает Promise<boolean>: true — деньги получены или ролик
 // досмотрен. Рекламой пока служит свой ролик art/ad.mp4, на площадке (например, Яндекс Игры) его
@@ -18,10 +20,19 @@ const platform = {
   buy: TEST
     ? async (pack) => confirm(`ТЕСТ. Деньги не списываются.\nКупить ${pack.cans} банок за ${pack.price}?`)
     : null,
-  ad: showClip,
+  ad: () => showClip(), // за награду, нужно досмотреть
+  interstitial: () => showClip(SKIP_AFTER), // после проигрышей, без награды
 };
-// Ролик на весь экран. Перемотать нельзя, закрыть можно, но тогда без награды
-function showClip() {
+// Считать проигрыши. true — пора показать рекламу
+function countLoss() {
+  SV.losses++;
+  const show = SV.losses >= LOSSES_PER_AD;
+  if (show) SV.losses = 0;
+  return show;
+}
+// Ролик на весь экран, перемотать нельзя. Без skip — за награду: закрыть можно сразу, но банки
+// не будет. Со skip — обычная реклама: крестик появляется через столько секунд
+function showClip(skip = 0) {
   return new Promise((resolve) => {
     const box = $('clip'),
       video = $('clip-video');
@@ -29,9 +40,18 @@ function showClip() {
       if (document.hidden) video.pause();
       else video.play().catch(() => {});
     };
+    const opened = Date.now();
+    const tick = () => {
+      const wait = Math.ceil(skip - (Date.now() - opened) / 1000);
+      $('clip-close').hidden = wait > 0;
+      if (skip) $('clip-left').textContent = wait > 0 ? 'Реклама · пропустить через ' + wait : 'Реклама';
+      else if (video.duration)
+        $('clip-left').textContent = 'Банка через ' + Math.ceil(video.duration - video.currentTime) + ' с';
+    };
     const finish = (watched) => {
+      clearInterval(timer);
       document.removeEventListener('visibilitychange', resume);
-      video.onended = video.onerror = video.ontimeupdate = video.onclick = null;
+      video.onended = video.onerror = video.onclick = null;
       video.pause();
       video.removeAttribute('src');
       video.load();
@@ -39,9 +59,8 @@ function showClip() {
       resolve(watched);
     };
     $('clip-left').textContent = 'Загрузка…';
-    video.ontimeupdate = () => {
-      if (video.duration) $('clip-left').textContent = 'Банка через ' + Math.ceil(video.duration - video.currentTime) + ' с';
-    };
+    const timer = setInterval(tick, 200);
+    tick();
     video.onended = () => finish(true);
     video.onerror = () => finish(false);
     video.onclick = resume;

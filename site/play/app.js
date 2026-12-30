@@ -255,6 +255,7 @@ function start(i) {
   $('hint').hidden = i !== 0;
   requestAnimationFrame(() => gunCanvas($('gunc'), w, sById(skinOf(w.id))));
 }
+let adDue = false; // после этого проигрыша показать рекламу
 function onEnd() {
   if (ended) return;
   ended = true;
@@ -268,6 +269,7 @@ function onEnd() {
     if (first || g.coins > record.best[i]) record.best[i] = g.coins;
     SV.chests.push(rollChest(g.lv.area ? LV.length : i, first));
   } else {
+    adDue = countLoss();
     vib([60, 40, 120]);
     sound('hit');
   }
@@ -414,7 +416,7 @@ function loop(n) {
     if (key !== shownEnd) {
       shownEnd = key;
       const i = g.lv.index;
-      if (g.state === 'dead' && g.endT >= 0.8)
+      if (g.state === 'dead' && g.endT >= 0.8) {
         panel(
           g.killer === 'pack' ? 'ДОСТАВЛЕНО' : 'ТЕБЯ СОЖРАЛИ',
           '#e02020',
@@ -427,6 +429,11 @@ function loop(n) {
             ['В меню', toMenu],
           ],
         );
+        if (adDue) {
+          adDue = false;
+          platform.interstitial().catch(console.error);
+        }
+      }
       if (g.state === 'win' && g.endT > 0.5) {
         const title = i === routes[area].levels.length - 1 ? (g.lv.area ? 'МАРШРУТ ПРОЙДЕН' : 'ТЫ ДОМА') : 'ВЫБРАЛСЯ';
         // Сначала сундук за уровень, меню только после «Открыть» и «Дальше»

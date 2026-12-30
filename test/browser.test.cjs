@@ -35,6 +35,7 @@ test('Legacy save survives daily claims, missed days and reloads', () => {
     ...old,
     cans: 0,
     ads: { day: -1, n: 0 },
+    losses: 0,
     coins: 220,
     claim: 7,
     streak: 7,
@@ -425,4 +426,11 @@ test('Campaign introduces runners at 2, grannies at 3 and heavies at 5', () => {
   assert.equal(run("routes.snow.levels.slice(0,3).map(firstEnemy).join(',')"), 'walker,runner,fat');
   assert.equal(run("firstEnemy(routes.sand.levels[0])"), 'walker');
   assert.equal(run("firstEnemy(routes.forest.levels[0])"), 'runner');
+});
+
+test('An ad follows every third loss, also across reloads', () => {
+  const m = model();
+  assert.equal(m.run('Array.from({ length: 7 }, countLoss).map(Number).join("")'), '0010010');
+  m.run('save()');
+  assert.equal(model(m.load()).run('[countLoss(), countLoss()].map(Number).join("")'), '01');
 });

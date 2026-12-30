@@ -275,3 +275,21 @@ test('Super granny avoids both lanes of a nearby heavy zombie', () => {
     b.switched && b.lane === 0;
   `), true);
 });
+
+test('Courier unlocks at level 10 and super granny at 15 in each route', () => {
+  const { run } = model();
+  // Force eligible granny waves so random rolls cannot hide a threshold error.
+  run('Math.random = () => 0.5');
+  for (const [area, index, courier, superGranny] of run(`
+    Object.entries(routes).flatMap(([area, route]) => route.levels.map(lv => {
+      const g = new Game({ ...lv, babka: 1 });
+      g.dist = lv.length;
+      g.spawn();
+      return [area, lv.index, g.things.some(t => t.type === 'courier'),
+        g.things.some(t => t.superBabka)];
+    }))
+  `)) {
+    assert.equal(courier, area === 'alley' && index >= 9, area + ' courier ' + index);
+    assert.equal(superGranny, area === 'alley' && index >= 14, area + ' granny ' + index);
+  }
+});

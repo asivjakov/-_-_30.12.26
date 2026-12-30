@@ -341,10 +341,11 @@ class Game {
   spawn() {
     const lv = this.lv,
       R = Math.random;
+    const levelNumber = lv.index + 1;
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
       // Give each courier a clear approach and room to dodge on either side.
-      if ((lv.index >= 2 || lv.area) && z >= this.courierAt && z < lv.length - 36) {
+      if (levelNumber >= 10 && z >= this.courierAt && z < lv.length - 36) {
         const lane = Math.floor(R() * 3);
         this.things.push(this.zombie(z, lane, 'courier', 7, 2 + Math.floor(lv.index / 9)));
         this.coinsAt(z, [lane]);
@@ -364,7 +365,7 @@ class Game {
         const l = Math.floor(R() * 3);
         const granny = this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5));
         // Same sprite, hit points and running speed. Only the lane change differs.
-        granny.superBabka = ++this.grannyCount % 3 === 2;
+        granny.superBabka = levelNumber >= 15 && ++this.grannyCount % 3 === 2;
         this.things.push(granny);
         this.coinsAt(z, [l]);
       } else {

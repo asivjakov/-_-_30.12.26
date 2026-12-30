@@ -54,49 +54,72 @@ function claim(t) {
   save();
   return true;
 }
-// Each pair is [charges, percent]. Bonus tiers roll each pair independently.
+// [charges, weight] per chest tier.
 const powerDrops = {
-  common: { bonus: false, odds: [[1, 5], [2, 1]] },
-  rare: { bonus: false, odds: [[1, 15], [2, 5], [3, 1]] },
-  epic: { bonus: true, odds: [[2, 50], [3, 30], [5, 20], [10, 10]] },
-  legendary: { bonus: true, odds: [[3, 70], [5, 40], [10, 20], [25, 10], [100, 1]] },
+  common: [[1,10],[2,1]],
+  rare: [[1,20],[2,7],[3,1]],
+  epic: [[2,30],[3,20],[5,20],[10,10]],
+  legendary: [[5,15],[10,30],[15,15],[25,5],[100,1]],
 };
-function rollCharges(type, roll, skinChance) {
-  const { bonus, odds } = powerDrops[type];
-  if (bonus) return odds.filter(([, pct]) => Math.random() < pct / 100).map(([count]) => count);
-  if (roll < skinChance) return [];
-  let threshold = skinChance;
-  for (const [count, percent] of odds) {
-    threshold += percent;
-    if (roll < threshold) return [count];
+const powerCap = type => Math.max(...powerDrops[type].map(([,weight]) => weight));
+function pickCount(type) {
+  const odds = powerDrops[type];
+  let roll = Math.random() * odds.reduce((sum, [,weight]) => sum + weight, 0);
+  for (const [count, weight] of odds) {
+    if (roll < weight) return count;
+    roll -= weight;
   }
-  return [];
+  return odds.at(-1)[0];
+}
+function differentPowers(counts) {
+  const ids = [...powerIds];
+  return counts.map(count => {
+    const [id] = ids.splice(Math.floor(Math.random() * ids.length), 1);
+    return {id, count};
+  });
 }
 function drawPrize() {
   const type = SV.chests.pop();
   if (!type) return null;
-  const pool = lockedSkins(type);
   const roll = Math.floor(Math.random() * 100);
-  const skinChance = Math.round(CHESTS[type].skin * 100);
-  const packs = rollCharges(type, roll, skinChance);
-  const bonus = powerDrops[type].bonus;
-  const prize = packs.length && !bonus ? {} :
-    pool.length && roll < skinChance ? pick(pool) : coinPrize(type);
+  const skinPct = Math.round(CHESTS[type].skin * 100);
+  if (roll < skinPct) {
+    const pool = lockedSkins(type);
+    return grantPrize(pool.length ? pick(pool) : coinPrize(type));
+  }
+  if (roll < skinPct + powerCap(type)) {
+    const types = 1 + Math.floor(Math.random() * 3);
+    const counts = Array.from({length: types}, () => pickCount(type));
+    return grantPrize({ powers: differentPowers(counts) });
+  }
+  return grantPrize(coinPrize(type));
+}
+function grantPrize(prize) {
   if (prize.coins) SV.coins += prize.coins;
-  if (prize.s) SV.skins[prize.w.id] = [...skinsOf(prize.w.id), prize.s.id];
-  // Each successful roll picks a power independently. Combine duplicate icons only.
-  for (const count of packs) {
-    const id = pick(powerIds);
+  else if (prize.s) SV.skins[prize.w.id] = [...skinsOf(prize.w.id), prize.s.id];
+  else {
     SV.powers ??= {};
-    SV.powers[id] = charges(id) + count;
-    if (bonus) {
-      prize.bonus ??= {};
-      prize.bonus[id] = (prize.bonus[id] || 0) + count;
-    } else prize.power = { id, count };
+    for (const {id, count} of prize.powers) SV.powers[id] = charges(id) + count;
   }
   save();
   return prize;
 }
+// Reserve the stop for the actual prize. Count it toward the cap even in preview.
+function reelItems(type, pool) {
+  const slots = 20;
+  const items = Array.from({length: slots}, (_, i) =>
+    pool.length && i % 4 === 3 ? pick(pool) : coinPrize(type));
+  const candidates = [2, 6, 10, 14, 18];
+  const limit = Math.floor(slots * powerCap(type) / 100);
+  const ids = [...powerIds];
+  for (const i of candidates.slice(0, limit - 1)) {
+    if (!ids.length) ids.push(...powerIds);
+    const id = ids.splice(Math.floor(Math.random() * ids.length), 1)[0];
+    items[i] = {powers: [{id, count: pickCount(type)}]};
+  }
+  return items;
+}
+
 let spinning = false,
   opened = null, // сундук, приз из которого сейчас на экране
   rewardDone = null; // не null, пока идёт показ награды: сундук сразу, «Открыть», потом «Дальше»
@@ -135,21 +158,51 @@ function dailyCheck() {
 function chestText(type) {
   const { skin, tier, coins } = CHESTS[type],
     range = `${coins[0]}–${coins.at(-1)} монет`;
-  const { bonus, odds } = powerDrops[type];
-  const chances = odds.map(([n, pct]) => `×${n} — ${pct}%`).join(' · ');
   const skinPct = lockedSkins(type).length ? Math.round(skin * 100) : 0;
-  const coinPct = 100 - skinPct - (bonus ? 0 : odds.reduce((sum, pair) => sum + pair[1], 0));
+  const coinPct = 100 - powerCap(type) - skinPct;
   const skinLine = skinPct ? `${RARITY[tier].name} скин ${skinPct}%\n` : '';
-  return skinLine + `${range} · ${coinPct}%\n` +
-    (bonus ? 'Бонусы · отдельные шансы' : 'Ульта вместо монет') + '\n' + chances;
+  return skinLine + `${range} · ${coinPct}%\n1–3 разные ульты · ${powerCap(type)}%`;
 }
-function renderLoot(result = '', rarity = '', bonus = null) {
-  $('extra').hidden = !bonus;
-  if (bonus) {
-    $('extra').innerHTML = Object.entries(bonus).map(([id, count]) =>
-      `<span><i class="badge ${id}"></i>+${count} · ${powers[id].name}</span>`
+const reelStart = 3, reelStop = 16;
+const reelAt = i => 'translateX(' + (-39 - 84 * i) + 'px)';
+
+function paintCard(card, item) {
+  card.className = '';
+  card.replaceChildren();
+  if (item.coins) {
+    card.innerHTML = '<span class="star">★</span>+' + item.coins;
+  } else if (item.powers) {
+    card.className = 'power-card';
+    card.innerHTML = item.powers.map(({id, count}) =>
+      `<span><i class="badge ${id}"></i>×${count}</span>`
     ).join('');
+    card.setAttribute('aria-label', powerText(item.powers));
+  } else {
+    const c = document.createElement('canvas');
+    card.className = item.s.rarity.id;
+    card.append(c, item.s.name);
+    gunCanvas(c, item.w, item.s);
   }
+}
+
+function powerText(items) {
+  return items.map(({id, count}) => powers[id].name + ' ×' + count).join(' · ');
+}
+
+function previewReel(type) {
+  const strip = $('strip');
+  strip.replaceChildren();
+  strip.style.transform = reelAt(reelStart);
+  $('slot').classList.add('preview');
+  const pool = lockedSkins(type);
+  for (const item of reelItems(type, pool)) {
+    const card = document.createElement('div');
+    strip.append(card);
+    paintCard(card, item);
+  }
+}
+
+function renderLoot(result = '', rarity = '') {
   const t = day(),
     available = t > SV.claim,
     index = available ? nextDay(t) : SV.streak - 1;
@@ -177,7 +230,8 @@ function renderLoot(result = '', rarity = '', bonus = null) {
   $('chest').classList.add(type);
   if (!opened) {
     $('chest').classList.remove('open');
-    $('slot').hidden = true;
+    $('slot').hidden = !n;
+    if (n) previewReel(type);
   }
   $('count').className = 'rarity ' + type;
   $('count').textContent =
@@ -218,9 +272,8 @@ $('open').onclick = () => {
     renderLoot();
     return;
   }
-  const type = SV.chests.at(-1),
-    pool = lockedSkins(type),
-    prize = drawPrize();
+  const type = SV.chests.at(-1);
+  const prize = drawPrize();
   opened = type;
   spinning = true;
   const strip = $('strip');
@@ -229,26 +282,13 @@ $('open').onclick = () => {
   $('info').textContent = '';
   $('slot').hidden = false;
   $('chest').classList.remove('open');
-  strip.replaceChildren();
-  for (let i = 0; i < 23; i++) {
-    const item = i === 18 ? prize : pool.length && i % 5 === 3 ? pick(pool) : coinPrize(type);
-    const card = document.createElement('div');
-    strip.append(card);
-    if (item.coins) card.innerHTML = '<span class="star">★</span>+' + item.coins;
-    else if (item.power) {
-      card.innerHTML = `<i class="badge ${item.power.id}"></i>×${item.power.count}`;
-    } else {
-      const c = document.createElement('canvas');
-      card.className = item.s.rarity.id;
-      card.append(c, item.s.name);
-      gunCanvas(c, item.w, item.s);
-    }
-  }
+  // The result replaces only the off-screen stop card. The preview stays in place.
+  $('slot').classList.remove('preview');
+  paintCard(strip.children[reelStop], prize);
   $('chest').classList.add('open');
   vib(30);
-  const at = (i) => 'translateX(' + (-39 - 84 * i) + 'px)';
-  strip.style.transform = at(18);
-  const roll = strip.animate([{ transform: at(2) }, { transform: at(18) }], {
+  strip.style.transform = reelAt(reelStop);
+  const roll = strip.animate([{ transform: reelAt(reelStart) }, { transform: reelAt(reelStop) }], {
     duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 2450,
     easing: 'cubic-bezier(.14,.66,.28,1)',
   });
@@ -257,8 +297,8 @@ $('open').onclick = () => {
     if (scr !== 'loot') return;
     sound('coin');
     vib(45);
-    if (prize.power) {
-      renderLoot(powers[prize.power.id].name + ' ×' + prize.power.count);
+    if (prize.powers) {
+      renderLoot(powerText(prize.powers));
       return;
     }
     renderLoot(
@@ -266,7 +306,6 @@ $('open').onclick = () => {
         ? 'Получено +' + prize.coins + ' мон.'
         : prize.s.rarity.name + ' скин «' + prize.s.name + '»\n' + prize.w.name,
       prize.coins ? '' : prize.s.rarity.id,
-      prize.bonus,
     );
   };
 };

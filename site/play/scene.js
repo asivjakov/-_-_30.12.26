@@ -73,12 +73,32 @@ void main() {
     vec2 p=(uv-center)*vec2(.91,.97)+vec2(.025*lane,-bob);
     if (horizon > 0.) {
         vec2 origin=vec2(.5,horizon);
-        vec3 landscape=texture2D(alley,origin+p*.92).rgb;
-        float z=1./max(.001,p.y);
-        float roadY=tile(z,2.1,2.7);
-        vec2 sampleUV=origin+vec2((p.x*z+.06*lane)*.82,1.)*roadY;
-        float blend=smoothstep(.018,.15,p.y)*(1.-smoothstep(.32,.49,abs(sampleUV.x-.5)));
-        gl_FragColor=vec4(mix(landscape,texture2D(alley,sampleUV).rgb,blend),1.);
+        // A roadside point moves away from the vanishing point as its
+        // distance decreases. Use the same travel clock as the ground.
+        float side=sign(p.x);
+        float eye=.14*lane;
+        float width=2.3-side*eye;
+        float wall=max(.001,abs(p.x)/width);
+        float floorZ=max(.001,p.y);
+        // Overlap two consecutive sections instead of mirroring buildings
+        // and pylons. Their screen velocity stays continuous across the seam.
+        float phase=mod(1./wall+travel-4.7,8.);
+        float a=1./(4.7+phase);
+        float b=tile(1./floorZ,2.1,2.7);
+        vec2 wallUV=origin+vec2(side*2.3,p.y/wall)*a;
+        vec2 roadUV=origin+vec2((p.x/floorZ+eye)*.42,1.)*b;
+        vec3 roadside=texture2D(alley,wallUV).rgb;
+        float across=smoothstep(0.,2.15,phase);
+        vec2 nextUV=origin+vec2(side*2.3,p.y/wall)/(12.7+phase);
+        roadside=mix(texture2D(alley,nextUV).rgb,roadside,across);
+        vec3 road=texture2D(alley,roadUV).rgb;
+        vec2 farUV=origin+p*.92;
+        farUV.x-=p.x*.18*smoothstep(.15,.38,-p.y);
+        vec3 distant=texture2D(alley,farUV).rgb;
+        float ground=smoothstep(-.012,.025,p.y-wall);
+        float fade=smoothstep(.017,.065,max(wall,floorZ));
+        float sky=smoothstep(-2.65,-1.65,p.y/wall);
+        gl_FragColor=vec4(mix(distant,mix(roadside,road,ground),fade*sky),1.);
         return;
     }
     vec3 sky=texture2D(alley,center+p).rgb;
@@ -397,6 +417,21 @@ function muzzleFlash(g, mx, my, unit) {
 const drawOrder = [];
 const farFirst = (a, b) => b.wz - a.wz;
 
+// Canvas fallback: overlap two forward passes around the same vanishing
+// point. The outgoing layer fades completely before its scale resets.
+function drawRouteFallback(location, travel, lane, bob) {
+  const phase = (travel / 14) % 1;
+  const horizon = location === 'sand' ? 0.47 : 0.415;
+  const x = W * (0.5 - lane * 0.03), y = H * (0.44 + bob);
+  ctx.save();
+  for (let i = 0; i < 2; i++) {
+    const scale = 1.12 * Math.pow(1.48, phase + i);
+    ctx.globalAlpha = i ? 1 - phase * phase * (3 - 2 * phase) : 1;
+    ctx.drawImage(art[location], x - W * scale / 2, y - H * scale * horizon, W * scale, H * scale);
+  }
+  ctx.restore();
+}
+
 function world(g) {
   const cycle = (g.t - g.endT) * cl(1.36 + g.lv.speed * 0.04, 1.7, 2.25),
     stride = cycle * tau,
@@ -405,6 +440,7 @@ function world(g) {
   ctx.clearRect(0, 0, W, H);
   const location = g.lv.area || 'alley';
   if (drawYard) drawYard(g.dist * 0.38, lane, bob, location);
+  else if (location !== 'alley') drawRouteFallback(location, g.dist * 0.38, lane, bob);
   else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
   const depth = (z) => 6 / (z - PZ + 6);
   const xAt = (x, d) => W * (0.5 - 0.025 * lane + ((x / 1.8) * 0.31 - lane * 0.05) * d);

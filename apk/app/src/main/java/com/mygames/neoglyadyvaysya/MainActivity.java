@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
             getWindow().getAttributes().layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+        // Только на эмуляторе: сборка управляет игрой при проверке
+        if ("ranchu".equals(Build.HARDWARE)) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.setBackgroundColor(0xFF070C0E);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);

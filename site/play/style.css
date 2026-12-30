@@ -1216,3 +1216,9 @@ hr {
 }
 #routes small { display: block; color: #ced1ce; margin-top: 6px; }
 #routes [aria-pressed=true] { border-color: #ff5846; box-shadow: inset 3px 0 #c52a20; }
+/* «БЕГИ!» под верхней панелью, чтобы не закрывать дорогу */
+#beg {
+  inset: calc(max(12px, env(safe-area-inset-top)) + 58px) 0 auto;
+  font-size: 34px;
+  line-height: 1.1;
+}

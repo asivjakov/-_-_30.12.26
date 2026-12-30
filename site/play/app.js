@@ -409,7 +409,9 @@ function loop(n) {
     $('baru').style.width = (g.state === 'win' ? 1 : cl(g.dist / g.lv.length)) * 100 + '%';
     $('ammo').textContent = g.reload > 0 ? g.reload.toFixed(1) + ' с' : `${g.ammo} / ${g.weapon.mag}`;
     $('ammo').style.color = g.reload > 0 ? '#ff8a6a' : '#fff';
-    $('beg').hidden = !(g.state === 'run' && g.t < 1.4);
+    // По настоящим часам: если игра подтормаживает, надпись всё равно не задержится
+    g.begAt ??= n;
+    $('beg').hidden = !(g.state === 'run' && n - g.begAt < 1400);
     if (g.t > 4) $('hint').hidden = true;
     const run = g.state === 'run';
     $('fire').hidden = $('gunbox').hidden = !run;

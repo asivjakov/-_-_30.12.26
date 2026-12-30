@@ -512,14 +512,20 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
             if (g.state == GState.run) _fireButton(),
             if (g.state == GState.run && g.t < 1.4)
               const IgnorePointer(
-                child: Center(
-                  child: Text('БЕГИ!',
+                child: SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 70),
+                      child: Text('БЕГИ!',
                       style: TextStyle(
                           color: Colors.white,
-                          fontSize: 64,
+                          fontSize: 34,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 4,
                           shadows: [Shadow(color: Color(0xFFB00000), blurRadius: 24)])),
+                    ),
+                  ),
                 ),
               ),
             if (g.state == GState.run && g.t < 4 && lv.index == 0)

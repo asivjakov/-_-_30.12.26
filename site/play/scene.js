@@ -22,7 +22,8 @@ async function loadArt() {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=64';
       await img.decode();
-      art[name] = img;
+      // Распакованная картинка: без паузы при первом появлении на экране
+      art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
     }),
   ]);
   try {

@@ -44,10 +44,10 @@ const LV = [
 }));
 const WEAP = [
   ['pistol', 'Пистолет', 0, 1, 2.5, 4, 1.2, 32, 'pistol'],
-  ['sawn', 'Обрез', 400, 3, 1.2, 2, 1.5, 20, 'shotgun'],
-  ['smg', 'Пистолет-пулемёт', 1200, 1, 8, 6, 1.8, 36, 'smg'],
-  ['rifle', 'Автомат', 3000, 2, 6, 5, 1.7, 55, 'rifle'],
-  ['flare', 'Ракетница', 6000, 6, 0.9, 2, 1.0, 60, 'flare'],
+  ['sawn', 'Обрез', 350, 3, 1.2, 2, 1.5, 20, 'shotgun'],
+  ['smg', 'Пистолет-пулемёт', 1100, 1, 8, 6, 1.8, 36, 'smg'],
+  ['rifle', 'Автомат', 5500, 2, 6, 5, 1.7, 55, 'rifle'],
+  ['flare', 'Ракетница', 3500, 6, 0.9, 2, 1.0, 60, 'flare'],
 ].map(([id, name, price, damage, rate, mag, reload, range, kind]) => ({
   id,
   name,
@@ -124,11 +124,11 @@ const skinsOf = (w) => SV.skins[w] || ['std'],
   skinOf = (w) => SV.skin[w] || 'std';
 
 // Цены ступеней для пистолета. Для остального оружия они умножаются
-const upgradePrices = [40, 90, 180, 350, 600];
-const upgradeFactor = { pistol: 1, sawn: 1.2, smg: 1.5, rifle: 2, flare: 2.5 };
+const upgradePrices = [25, 40, 75, 110, 200];
+const upgradeFactor = { pistol: 1, sawn: 1.5, smg: 2.5, rifle: 4, flare: 4.5 };
 // undefined, если ветка уже на максимуме
 function upgradePrice(id, level) {
-  return level < upgradePrices.length ? Math.round((upgradePrices[level] * upgradeFactor[id]) / 10) * 10 : undefined;
+  return level < upgradePrices.length ? Math.round((upgradePrices[level] * upgradeFactor[id]) / 5) * 5 : undefined;
 }
 const magazineStep = { pistol: 2, sawn: 1, smg: 5, rifle: 5, flare: 1 };
 const upgradeTypes = ['mag', 'reload', 'cooldown'];

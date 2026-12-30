@@ -1371,3 +1371,27 @@ hr {
   #loot.reward #info { font-size: 13px; margin: 8px auto; }
   #loot.reward #open { min-height: 44px; }
 }
+/* Обоймы */
+#ammo b { display: block; font-weight: 400; }
+#ammo i { display: block; font-style: normal; font-size: 10.5px; line-height: 1.2; color: #b9c4c6; white-space: nowrap; }
+#ammo i.low, #ammo.wait b { color: #ff8a6a; }
+#ammo.dry b { color: #ff4a3a; }
+#fire.dry { background: #3a4245; border-color: #59666a; color: #98a4a7; }
+#mags {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 9px;
+  text-align: left;
+  background: #161e22;
+  border: 1px solid #fff1;
+  border-radius: 9px;
+}
+.mag { flex: none; width: 24px; height: 34px; }
+#mags div { flex: 1; min-width: 0; }
+#mags b { display: block; font-weight: 400; font-size: 14px; }
+#mags div span { font-size: 11px; line-height: 1.25; color: var(--dim); display: block; }
+#mags button { flex: none; min-width: 58px; min-height: 46px; padding: 4px 7px; border-radius: 7px; background: #ad271f; color: #fff; font-size: 14px; }
+#mags button i { font-style: normal; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 12px; }
+#mags button:disabled { background: #20292c; color: #8d999c; cursor: default; }

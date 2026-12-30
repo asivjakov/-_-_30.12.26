@@ -36,6 +36,7 @@ test('Legacy save survives daily claims, missed days and reloads', () => {
     cans: 0,
     ads: { day: -1, n: 0 },
     losses: 0,
+    mags: { pistol: 20, sawn: 20 },
     coins: 220,
     claim: 7,
     streak: 7,
@@ -62,7 +63,8 @@ test('A chest grants only unowned skins of its rarity for purchased weapons, the
   assert.equal(m.run('drawPrize()'), null);
 });
 test('All levels and weapon configurations can start and reload', () => {
-  const m = model();
+  const m = model({ weapons: ['pistol', 'sawn', 'smg', 'rifle', 'flare'] });
+  m.run('for(const w of WEAP)SV.mags[w.id]=99');
   assert.equal(m.run('LV.length'), 30);
   assert.equal(m.run('WEAP.length'), 5);
   assert.equal(m.run('SKINS.length'), 6);
@@ -595,4 +597,25 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
     vm.runInContext(`scream(.2, W, H, '${killer}')`, scope);
     assert.deepEqual(ctx.images, [name], killer);
   }
+});
+
+test('Reloads spend bought magazines and the gun runs dry without them', () => {
+  const m = model({ coins: 100, weapons: ['pistol', 'rifle'], mags: { pistol: 1 } });
+  m.run('function onEnd(){} g=new Game(LV[0]);g.next=Infinity;');
+  const empty = 'for(let i=0;i<4;i++){g.cd=0;g.shoot()}';
+  assert.equal(m.run(empty + 'g.ammo'), 0);
+  assert.equal(m.load().mags.pistol, 1);
+  assert.equal(m.run('g.reload>0'), true);
+  assert.equal(m.run('g.update(g.reload+.001);g.ammo'), 4);
+  assert.equal(m.load().mags.pistol, 0);
+  assert.equal(m.run(empty + 'g.update(5);g.cd=0;g.shoot();[g.ammo,g.reload].join()'), '0,0');
+  assert.equal(m.load().mags.pistol, 0);
+  // следующий уровень начинается с заряженным оружием
+  assert.equal(m.run('new Game(LV[0]).ammo'), 4);
+  assert.equal(m.load().mags.rifle, 20);
+  assert.equal(m.run("buyMags('rifle',10)"), true);
+  assert.equal(m.run("buyMags('pistol',50)"), true);
+  assert.equal(m.run("buyMags('pistol',50)"), false);
+  assert.equal(m.run("buyMags('sawn',10)"), false);
+  assert.deepEqual([m.load().coins, m.load().mags.rifle, m.load().mags.pistol], [25, 30, 50]);
 });

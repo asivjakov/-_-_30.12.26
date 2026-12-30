@@ -90,6 +90,7 @@ const wById = (id) => WEAP.find((w) => w.id === id) || WEAP[0],
 const TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('test');
 const MAIN_KEY = 'ne-oglyadyvaysya-v1',
   KEY = MAIN_KEY + (TEST ? '-test' : '');
+const START_MAGS = 20; // подарок к каждому купленному оружию
 let SV = {
   unlocked: 1,
   coins: 0,
@@ -99,6 +100,7 @@ let SV = {
   best: {},
   weapon: 'pistol',
   weapons: ['pistol'],
+  mags: {}, // запас обойм по id оружия
   skins: {},
   skin: {},
   boxes: 0, // сундуки из старых сохранений, при загрузке становятся обычными
@@ -113,6 +115,7 @@ try {
 } catch (e) {}
 if (SV.boxes > 0) SV.chests = [...Array(SV.boxes).fill('common'), ...SV.chests];
 SV.boxes = 0;
+for (const id of SV.weapons) SV.mags[id] ??= START_MAGS;
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(SV));
@@ -132,6 +135,19 @@ function upgradePrice(id, level) {
 }
 const magazineStep = { pistol: 2, sawn: 1, smg: 5, rifle: 5, flare: 1 };
 const upgradeTypes = ['mag', 'reload', 'cooldown'];
+// Обоймы: первая в оружии бесплатно на каждом уровне, каждая перезарядка тратит купленную
+const magPrices = { pistol: 1, sawn: 2, smg: 2, rifle: 3, flare: 3 }; // монет за одну
+const magPacks = [10, 50];
+const magPackPrice = (id, count) => magPrices[id] * (count >= 50 ? count * 0.9 : count); // большая пачка дешевле
+const magsOf = (id) => SV.mags[id] ?? 0;
+function buyMags(id, count) {
+  const price = magPackPrice(id, count);
+  if (!SV.weapons.includes(id) || !magPacks.includes(count) || SV.coins < price) return false;
+  SV.coins -= price;
+  SV.mags[id] = magsOf(id) + count;
+  save();
+  return true;
+}
 function upgradeLevel(id, key) {
   const n = SV.upgrades?.[id]?.[key];
   return Number.isInteger(n) && n >= 0 && n <= upgradePrices.length ? n : 0;
@@ -324,6 +340,8 @@ class Game {
         // A fresh magazine is ready even if the previous shot had a longer cooldown.
         this.cd = 0;
         this.ammo = this.weapon.mag;
+        SV.mags[this.weapon.id]--;
+        save();
       }
     }
     if (this.trigger) this.shoot();
@@ -518,7 +536,7 @@ class Game {
     const w = this.weapon;
     if (this.cd > 0 || this.reload > 0 || this.state !== 'run') return;
     if (this.ammo <= 0) {
-      this.reload = w.reload;
+      this.startReload();
       return;
     }
     this.ammo--;
@@ -547,7 +565,10 @@ class Game {
         vib(30);
       }
     } else this.tracers.push({ x: this.px, z: w.range, hit: false, age: 0 });
-    if (this.ammo === 0) this.reload = w.reload;
+    if (this.ammo === 0) this.startReload();
+  }
+  startReload() {
+    if (magsOf(this.weapon.id) > 0) this.reload = this.weapon.reload;
   }
 }
 

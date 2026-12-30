@@ -90,6 +90,37 @@ $('lv').onclick = (e) => {
   const b = e.target.closest('button');
   if (b && !b.disabled) start(+b.dataset.i);
 };
+// Кнопка на экране результатов, когда обоймы заканчиваются
+const magsButton = (id) =>
+  magsOf(id) < 10
+    ? [
+        [
+          'Купить обоймы',
+          () => {
+            game = null;
+            $('panel').hidden = true;
+            $('arm-btn').click();
+          },
+        ],
+      ]
+    : [];
+function renderMags(own) {
+  $('mags').innerHTML = `<svg class="mag" aria-hidden="true"><use href="#i-mag" /></svg>
+ <div><b>Обоймы · ${magsOf(aw.id)} шт.</b><span>${own ? 'По ' + weaponStats(aw).mag + ' патр. Перезарядка тратит одну' : 'Сначала купи это оружие'}</span></div>
+ ${magPacks
+   .map((count) => {
+     const price = magPackPrice(aw.id, count);
+     return `<button data-mags="${count}" aria-label="${count} обойм за ${price} монет" ${own && SV.coins >= price ? '' : 'disabled'}>+${count}<i><span class="star">★</span>${price}</i></button>`;
+   })
+   .join('')}`;
+}
+$('mags').onclick = (e) => {
+  const button = e.target.closest('[data-mags]');
+  if (!button || button.disabled || !buyMags(aw.id, +button.dataset.mags)) return;
+  sound('coin');
+  vib(25);
+  renderArm();
+};
 $('arm-btn').onclick = () => {
   aw = wById(SV.weapon);
   as = sById(skinOf(aw.id));
@@ -160,6 +191,7 @@ function renderArm() {
   $('prev').className = as.rarity.id;
   const stats = weaponStats(aw);
   renderMods(stats, own);
+  renderMags(own);
   $('stats').innerHTML = [
     ['Урон', stats.damage],
     ['Выстр./с', Number(stats.rate.toFixed(2)).toString().replace('.', ',')],
@@ -223,6 +255,7 @@ $('wbuy').onclick = () => {
     if (SV.coins < aw.price) return;
     SV.coins -= aw.price;
     SV.weapons.push(aw.id);
+    SV.mags[aw.id] ??= START_MAGS;
     vib(40);
   }
   SV.weapon = aw.id;
@@ -435,8 +468,17 @@ function loop(n) {
     else world(g, W, H);
     $('g-coins').textContent = g.coins;
     $('baru').style.width = (g.state === 'win' ? 1 : cl(g.dist / g.lv.length)) * 100 + '%';
-    $('ammo').textContent = g.reload > 0 ? g.reload.toFixed(1) + ' с' : `${g.ammo} / ${g.weapon.mag}`;
-    $('ammo').style.color = g.reload > 0 ? '#ff8a6a' : '#fff';
+    const spare = magsOf(g.weapon.id),
+      dry = !g.ammo && !spare && g.reload <= 0;
+    $('ammo').children[0].textContent = dry
+      ? 'ПУСТО'
+      : g.reload > 0
+        ? g.reload.toFixed(1) + ' с'
+        : `${g.ammo} / ${g.weapon.mag}`;
+    $('ammo').children[1].textContent = 'обойм: ' + spare;
+    $('ammo').className = dry ? 'dry' : g.reload > 0 ? 'wait' : '';
+    $('ammo').children[1].className = spare < 4 ? 'low' : '';
+    $('fire').classList.toggle('dry', dry);
     // По настоящим часам: если игра подтормаживает, надпись всё равно не задержится
     g.begAt ??= n;
     $('beg').hidden = !(g.state === 'run' && n - g.begAt < 1400);
@@ -454,9 +496,11 @@ function loop(n) {
           [
             `Пробежал ${Math.round(g.dist)} из ${g.lv.length} м`,
             `Убито зомби: ${g.kills} · монет: ${g.coins}`,
+            `Осталось обойм: ${magsOf(g.weapon.id)}`,
           ],
           [
             ['Ещё раз', () => start(i), 1],
+            ...magsButton(g.weapon.id),
             ['В меню', toMenu],
           ],
         );
@@ -471,9 +515,10 @@ function loop(n) {
           panel(
             title,
             '#ffd98a',
-            [`Убито зомби: ${g.kills}`, `Монет за уровень: ${g.coins}`],
+            [`Убито зомби: ${g.kills}`, `Монет за уровень: ${g.coins}`, `Осталось обойм: ${magsOf(g.weapon.id)}`],
             [
               ...(i < routes[area].levels.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
+              ...magsButton(g.weapon.id),
               ['Заново', () => start(i)],
               ['В меню', toMenu],
             ],

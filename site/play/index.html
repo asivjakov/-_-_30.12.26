@@ -7,7 +7,7 @@
     <link rel="icon" href="art/zombie.webp?v=75" />
     <title>Не оглядывайся</title>
     <link rel="preload" href="art/RussoOne-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css?v=77" />
+    <link rel="stylesheet" href="style.css?v=78" />
   </head>
   <body>
     <svg hidden>
@@ -20,6 +20,12 @@
         <ellipse cx="16" cy="6" rx="12" ry="4" fill="#dfe5e5" stroke="#6b7679" />
         <ellipse cx="16" cy="6" rx="8.500" ry="2.400" fill="#a5b0b2" />
         <path d="M15 6.500c5-1 6-3 9-2" fill="none" stroke="#5b6568" stroke-width="1.600" />
+      </symbol>
+      <symbol id="i-mag" viewBox="0 0 24 34">
+        <path d="M5 9h14l3 23H7z" fill="#59666a" stroke="#12191b" stroke-width="1.600" />
+        <path d="M7 11h4l2 19H9z" fill="#8f9da0" />
+        <path d="m8 9 1-6q3-4 6 0l1 6z" fill="#e0a83c" stroke="#5a3b0c" stroke-width="1.200" />
+        <path d="M14 16h5M15 21h5M15.500 26h5" stroke="#2b3437" stroke-width="1.600" />
       </symbol>
       <symbol id="i-lock" viewBox="0 0 32 38">
         <path d="M8.500 18v-6a7.500 7.500 0 0 1 15 0v6" fill="none" stroke="#20282b" stroke-width="7" />
@@ -114,7 +120,7 @@
             <button data-section="finishes" aria-pressed="false">Скины</button>
             <button data-section="chests" aria-pressed="false">Сундуки</button>
           </nav>
-          <div id="weapons"><div id="wlist"></div></div>
+          <div id="weapons"><div id="wlist"></div><div id="mags"></div></div>
           <section id="upgrades" hidden>
             <div id="mods"></div>
             <p id="mod-note" role="status"></p>
@@ -145,7 +151,7 @@
         <div id="powers" role="group" aria-label="Ульты"></div>
         <div id="gunbox">
           <canvas id="gunc"></canvas>
-          <div id="ammo"></div>
+          <div id="ammo"><b></b><i></i></div>
         </div>
         <button id="fire">ОГОНЬ</button>
         <div id="beg">БЕГИ!</div>
@@ -166,11 +172,11 @@
       </div>
       <aside hidden id="storage">Браузер блокирует сохранение прогресса</aside>
     </main>
-    <script src="engine.js?v=80"></script>
+    <script src="engine.js?v=81"></script>
     <script src="guns.js"></script>
     <script src="scene.js?v=85"></script>
     <script src="rewards.js?v=81"></script>
     <script src="shop.js?v=76"></script>
-    <script src="app.js?v=84"></script>
+    <script src="app.js?v=85"></script>
   </body>
 </html>

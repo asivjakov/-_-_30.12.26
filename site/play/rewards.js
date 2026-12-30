@@ -4,12 +4,12 @@ const day = (date = new Date()) =>
   Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
 const nextDay = (t) => (t - SV.claim === 1 ? SV.streak % 7 : 0);
 const pick = (items) => items[Math.floor(Math.random() * items.length)];
-// Что лежит в сундуке: skin — шанс скина той же редкости, иначе монеты из списка
+// Что лежит в сундуке: skin — шанс скина редкости tier, иначе монеты из списка
 const CHESTS = {
-  common: { skin: 0, coins: [5, 8, 12, 20, 30] },
-  rare: { skin: 0.07, coins: [8, 12, 16, 25, 40] },
-  epic: { skin: 0.05, coins: [15, 20, 30, 45, 60] },
-  legendary: { skin: 0.1, coins: [50, 75, 100, 150, 200] },
+  common: { skin: 0.1, tier: 'rare', coins: [5, 8, 12, 20, 30] },
+  rare: { skin: 0.07, tier: 'rare', coins: [8, 12, 16, 25, 40] },
+  epic: { skin: 0.05, tier: 'epic', coins: [15, 20, 30, 45, 60] },
+  legendary: { skin: 0.1, tier: 'legendary', coins: [50, 75, 100, 150, 200] },
 };
 // Какой сундук выпадает за победу. Остаток до 100% — обычный
 const EARLY_LEVELS = 8;
@@ -18,11 +18,10 @@ const DROPS = {
   late: { legendary: 0.01, epic: 0.1, rare: 0.3 },
 };
 const coinPrize = (type) => ({ coins: pick(CHESTS[type].coins) });
-// Скины этой редкости, которых ещё нет у купленного оружия
+// Скины, которые могут выпасть из сундука: их ещё нет у купленного оружия
 function lockedSkins(type) {
-  if (!CHESTS[type].skin) return [];
   return WEAP.filter((w) => SV.weapons.includes(w.id)).flatMap((w) =>
-    SKINS.filter((s) => s.rarity.id === type && !skinsOf(w.id).includes(s.id)).map((s) => ({ w, s })),
+    SKINS.filter((s) => s.rarity.id === CHESTS[type].tier && !skinsOf(w.id).includes(s.id)).map((s) => ({ w, s })),
   );
 }
 // Вызывать после записи победы в SV.best, first — уровень пройден впервые.
@@ -101,11 +100,10 @@ function dailyCheck() {
   return true;
 }
 function chestText(type) {
-  const { skin, coins } = CHESTS[type],
+  const { skin, tier, coins } = CHESTS[type],
     range = `${coins[0]}–${coins.at(-1)} монет`;
-  if (!skin) return 'Внутри ' + range;
   if (!lockedSkins(type).length) return 'Внутри ' + range + '\nСкины этой редкости для твоего оружия уже собраны';
-  return `${RARITY[type].name} скин ${Math.round(skin * 100)}%\nИначе ${range}`;
+  return `${RARITY[tier].name} скин ${Math.round(skin * 100)}%\nИначе ${range}`;
 }
 function renderLoot(result = '', rarity = '') {
   const t = day(),

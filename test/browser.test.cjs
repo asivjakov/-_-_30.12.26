@@ -167,9 +167,14 @@ test('Skin rarities and chest odds', () => {
   assert.equal(m.run('SKINS.map(s=>s.rarity.id).join()'), 'common,rare,epic,legendary,legendary,legendary');
   const near = (got, want, name) => assert.ok(Math.abs(got - want) < 0.012, name + ' ' + got);
   const N = 40000;
-  for (const [type, skin] of [['common', 0], ['rare', 0.07], ['epic', 0.05], ['legendary', 0.1]]) {
+  for (const [type, skin, tier] of [
+    ['common', 0.1, 'rare'],
+    ['rare', 0.07, 'rare'],
+    ['epic', 0.05, 'epic'],
+    ['legendary', 0.1, 'legendary'],
+  ]) {
     const got = m.run(
-      `var n=0;for(let i=0;i<${N};i++){SV.skins={};SV.chests=['${type}'];const p=drawPrize();if(p.s){n++;if(p.s.rarity.id!=='${type}')throw 1}}n`,
+      `var n=0;for(let i=0;i<${N};i++){SV.skins={};SV.chests=['${type}'];const p=drawPrize();if(p.s){n++;if(p.s.rarity.id!=='${tier}')throw 1}}n`,
     );
     near(got / N, skin, type);
   }

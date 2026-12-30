@@ -124,7 +124,7 @@ function renderMods(stats, own) {
   $('mods').innerHTML = upgradeTypes
     .map((key) => {
       const level = upgradeLevel(aw.id, key),
-        price = upgradePrices[level];
+        price = upgradePrice(aw.id, level);
       const current = modValue(stats, key);
       const next = price ? ' → <strong>' + modValue(weaponStats(aw, key), key) + '</strong>' : '';
       return `<div class="mod">

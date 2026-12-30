@@ -44,10 +44,10 @@ const LV = [
 }));
 const WEAP = [
   ['pistol', 'Пистолет', 0, 1, 2.5, 4, 1.2, 32, 'pistol'],
-  ['sawn', 'Обрез', 120, 3, 1.2, 2, 1.5, 20, 'shotgun'],
-  ['smg', 'Пистолет-пулемёт', 250, 1, 8, 6, 1.8, 36, 'smg'],
-  ['rifle', 'Автомат', 450, 2, 6, 5, 1.7, 55, 'rifle'],
-  ['flare', 'Ракетница', 700, 6, 0.9, 2, 1.0, 60, 'flare'],
+  ['sawn', 'Обрез', 400, 3, 1.2, 2, 1.5, 20, 'shotgun'],
+  ['smg', 'Пистолет-пулемёт', 1200, 1, 8, 6, 1.8, 36, 'smg'],
+  ['rifle', 'Автомат', 3000, 2, 6, 5, 1.7, 55, 'rifle'],
+  ['flare', 'Ракетница', 6000, 6, 0.9, 2, 1.0, 60, 'flare'],
 ].map(([id, name, price, damage, rate, mag, reload, range, kind]) => ({
   id,
   name,
@@ -123,7 +123,13 @@ function save() {
 const skinsOf = (w) => SV.skins[w] || ['std'],
   skinOf = (w) => SV.skin[w] || 'std';
 
-const upgradePrices = [15, 30, 50, 80, 120];
+// Цены ступеней для пистолета. Для остального оружия они умножаются
+const upgradePrices = [40, 90, 180, 350, 600];
+const upgradeFactor = { pistol: 1, sawn: 1.2, smg: 1.5, rifle: 2, flare: 2.5 };
+// undefined, если ветка уже на максимуме
+function upgradePrice(id, level) {
+  return level < upgradePrices.length ? Math.round((upgradePrices[level] * upgradeFactor[id]) / 10) * 10 : undefined;
+}
 const magazineStep = { pistol: 2, sawn: 1, smg: 5, rifle: 5, flare: 1 };
 const upgradeTypes = ['mag', 'reload', 'cooldown'];
 function upgradeLevel(id, key) {
@@ -142,7 +148,7 @@ function weaponStats(base, preview = null) {
 function buyUpgrade(id, key) {
   if (!SV.weapons.includes(id) || !upgradeTypes.includes(key)) return false;
   const level = upgradeLevel(id, key),
-    price = upgradePrices[level];
+    price = upgradePrice(id, level);
   if (price === undefined || SV.coins < price) return false;
   SV.coins -= price;
   SV.upgrades ??= {};

@@ -80,14 +80,15 @@ test('All levels and weapon configurations can start and reload', () => {
   );
 });
 test('Upgrades require ownership, funds and a remaining rank', () => {
-  const m = model({ coins: 14 });
+  const m = model({ coins: 39 });
   assert.equal(m.run("buyUpgrade('pistol','mag')"), false);
-  m.run('SV.coins=500');
+  m.run('SV.coins=1500');
   assert.equal(m.run("buyUpgrade('rifle','mag')"), false);
   assert.equal(m.run("buyUpgrade('pistol','damage')"), false);
   assert.equal(m.run("upgradePrices.every(()=>buyUpgrade('pistol','mag'))"), true);
   assert.equal(m.run("buyUpgrade('pistol','mag')"), false);
-  assert.equal(m.load().coins, 205);
+  assert.equal(m.load().coins, 240);
+  assert.equal(m.run("[0,1,2,3,4,5].map(n=>upgradePrice('flare',n)).join()"), '100,230,450,880,1500,');
   const loaded = model(m.load());
   assert.equal(loaded.run('new Game(LV[0]).ammo'), 14);
   assert.equal(loaded.run("weaponStats(wById('rifle')).mag"), 5);
@@ -95,7 +96,8 @@ test('Upgrades require ownership, funds and a remaining rank', () => {
 });
 test('Each weapon gains ammo, faster reload and a shorter shot interval after reload of save', () => {
   for (const id of ['pistol', 'sawn', 'smg', 'rifle', 'flare']) {
-    const m = model({ coins: 45, weapons: [id], weapon: id });
+    const m = model({ coins: 0, weapons: [id], weapon: id });
+    m.run('SV.coins=3*upgradePrice(SV.weapon,0)');
     assert.equal(m.run('upgradeTypes.every(key=>buyUpgrade(SV.weapon,key))'), true);
     assert.equal(m.load().coins, 0);
     const loaded = model(m.load());

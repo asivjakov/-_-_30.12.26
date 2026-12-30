@@ -41,10 +41,7 @@ function show(s) {
   if (s === 'menu' && dailyCheck()) return;
   if (s === 'armory') renderArm();
   if (s === 'loot') {
-    if (!spinning) {
-      $('slot').hidden = true;
-      $('chest').classList.remove('open');
-    }
+    if (!spinning) opened = null;
     renderLoot();
   }
 }

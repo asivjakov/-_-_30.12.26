@@ -377,6 +377,10 @@ class Game {
     const lv = this.lv,
       R = Math.random;
     const levelNumber = lv.index + 1;
+    // Keep side routes on their existing shared presets.
+    const runnerChance = !lv.area && levelNumber === 2 ? 0.1 : lv.runner;
+    const grannyChance = !lv.area && levelNumber === 3 ? 0.05 : lv.babka;
+    const heavyStart = lv.area ? 3 : 5;
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
       // Space the officers beyond the duration of a whistle and leave a wave behind them.
@@ -407,7 +411,7 @@ class Game {
         this.next += lv.gap + 22;
         continue;
       }
-      if (lv.index >= 2 && R() < 0.06 + lv.index * 0.012) {
+      if (levelNumber >= heavyStart && R() < 0.06 + lv.index * 0.012) {
         // Толстый: медленный, живучий, перекрывает два ряда, третий всегда свободен
         const l = R() < 0.5 ? 0 : 1,
           fat = this.zombie(z, l, 'fat', 0.3 + R() * 0.5, 6 + Math.min(12, Math.floor(lv.index / 2)));
@@ -415,7 +419,7 @@ class Game {
         fat.x = fat.tx = (laneX(l) + laneX(l + 1)) / 2;
         this.things.push(fat);
         this.coinsAt(z, [l, l + 1]);
-      } else if (R() < lv.babka) {
+      } else if (R() < grannyChance) {
         const l = Math.floor(R() * 3);
         const granny = this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5));
         // Same sprite, hit points and running speed. Only the lane change differs.
@@ -425,7 +429,7 @@ class Game {
       } else {
         const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);
         for (const l of lanes) {
-          const f = R() < lv.runner;
+          const f = R() < runnerChance;
           this.things.push(
             this.zombie(
               z + R() * 2,

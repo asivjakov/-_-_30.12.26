@@ -413,3 +413,16 @@ test('Chests cost canned stew, cans come only from the platform', async () => {
   assert.equal(m.load().cans, 7);
   assert.equal(m.run('SKINS.some((s) => "price" in s)'), false);
 });
+test('Campaign introduces runners at 2, grannies at 3 and heavies at 5', () => {
+  const { run } = model();
+  run(`Math.random = () => 0.01;
+    function firstEnemy(level) {
+      const game = new Game(level);
+      game.spawn();
+      return game.things[0].type;
+    }`);
+  assert.equal(run("LV.slice(0,5).map(firstEnemy).join(',')"), 'walker,runner,babka,babka,fat');
+  assert.equal(run("routes.snow.levels.slice(0,3).map(firstEnemy).join(',')"), 'walker,runner,fat');
+  assert.equal(run("firstEnemy(routes.sand.levels[0])"), 'walker');
+  assert.equal(run("firstEnemy(routes.forest.levels[0])"), 'runner');
+});

@@ -19,7 +19,7 @@ async function loadArt() {
     loadGuns(),
     ...['alley', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp';
+      img.src = 'art/' + name + '.webp?v=64';
       await img.decode();
       art[name] = img;
     }),
@@ -129,14 +129,14 @@ function line(x, y, u, v, c, width) {
   ctx.strokeStyle = c;
   ctx.stroke();
 }
-// All gait atlases are 8 × 6 (48 sequential frames per stride cycle).
-const frames48 = Array.from({ length: 48 }, (_, i) => i);
+// All gait atlases are 8 × 8 (64 stabilized, arc-length-timed sequential frames per stride cycle).
+const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
-  fat: { sheet: 'heavy', columns: 8, order: frames48 },
-  hero: { sheet: 'hero', columns: 8, order: frames48 },
-  walker: { sheet: 'walker', columns: 8, order: frames48 },
-  runner: { sheet: 'dash', columns: 8, order: frames48 },
-  babka: { sheet: 'granny', columns: 8, order: frames48 },
+  fat: { sheet: 'heavy', columns: 8, order: frames64 },
+  hero: { sheet: 'hero', columns: 8, order: frames64 },
+  walker: { sheet: 'walker', columns: 8, order: frames64 },
+  runner: { sheet: 'dash', columns: 8, order: frames64 },
+  babka: { sheet: 'granny', columns: 8, order: frames64 },
 };
 const tau = Math.PI * 2;
 function pose(gait, cycle) {

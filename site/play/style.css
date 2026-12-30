@@ -1225,8 +1225,8 @@ hr {
 /* Магазин */
 .can { width: 20px; height: 22px; vertical-align: -5px; }
 .money { display: grid; gap: 4px; justify-items: end; }
-.money .coins, #cans-btn { min-height: 0; font-size: 15px; padding: 4px 9px; }
-#cans-btn {
+.money .coins, .cans-btn { min-height: 0; font-size: 15px; padding: 4px 9px; }
+.cans-btn {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -1234,7 +1234,7 @@ hr {
   background: #0006;
   color: var(--ink);
 }
-#cans-btn i {
+.cans-btn i {
   font-style: normal;
   width: 17px;
   line-height: 17px;
@@ -1291,3 +1291,7 @@ hr {
 #ad { width: 100%; font-size: 14px; }
 #ad small { opacity: 0.7; }
 #test { position: absolute; z-index: 9; left: 50%; top: 2px; translate: -50%; font-size: 10px; font-weight: 400; padding: 1px 7px; border-radius: 6px; background: #ffb52e; color: #201400; pointer-events: none; }
+/* Во время показа награды уходить в магазин нельзя, счётчик остаётся */
+#loot.reward .cans-btn { pointer-events: none; }
+#loot.reward .cans-btn i { display: none; }
+#menu .money { justify-items: start; }

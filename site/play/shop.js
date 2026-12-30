@@ -53,8 +53,12 @@ const can = '<svg class="can" aria-hidden="true"><use href="#i-can" /></svg>',
   lock = '<svg class="lock" aria-hidden="true"><use href="#i-lock" /></svg>';
 let asked = null, // сундук, покупку которого ждём подтвердить вторым нажатием
   busy = false;
+// Счётчики тушёнки на всех экранах, нажатие ведёт к сундукам и банкам
+function renderCans() {
+  document.querySelectorAll('.cans-btn span').forEach((el) => (el.textContent = SV.cans));
+}
 function renderShop(note = '') {
-  $('a-cans').textContent = SV.cans;
+  renderCans();
   $('chest-shop').innerHTML = Object.keys(CHESTS)
     .map((type) => {
       const price = CHEST_PRICES[type],
@@ -120,8 +124,12 @@ $('packs').onclick = (e) => {
   pay(() => buyPack(pack), pack.cans);
 };
 $('ad').onclick = () => pay(watchAd, AD_CANS);
-$('cans-btn').onclick = () => {
-  selectSection('chests');
-  renderArm();
-};
+document.querySelectorAll('.cans-btn').forEach((button) => {
+  button.onclick = () => {
+    if (spinning) return;
+    selectSection('chests');
+    show('armory');
+    $('arm').scrollTop = 0;
+  };
+});
 $('test').hidden = !TEST;

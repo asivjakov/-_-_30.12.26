@@ -7,7 +7,7 @@ function model(saved = {}) {
   let state = JSON.stringify(saved);
   const scope = vm.createContext({
     localStorage: { getItem: () => state, setItem: (_, s) => (state = s) },
-    document: { getElementById: () => ({ classList: { toggle() {} } }) },
+    document: { querySelectorAll: () => [], getElementById: () => ({ classList: { toggle() {} } }) },
     setInterval: () => {},
     navigator: {},
   });
@@ -123,7 +123,7 @@ test('Each gait uses 64 cells, loops, and stays in bounds across different refre
     addEventListener() {},
   };
   const scope = vm.createContext({
-    document: { getElementById: () => canvas, createElement: () => canvas },
+    document: { querySelectorAll: () => [], getElementById: () => canvas, createElement: () => canvas },
     devicePixelRatio: 2,
     addEventListener() {},
   });

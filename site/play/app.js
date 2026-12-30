@@ -37,6 +37,7 @@ function show(s) {
   }
   $('stage').classList.toggle('running', s === 'game');
   wind();
+  renderCans();
   if (s === 'menu' || s === 'levels') renderMenu();
   if (s === 'levels') $('levels').scrollTop = 0;
   if (s === 'menu' && dailyCheck()) return;

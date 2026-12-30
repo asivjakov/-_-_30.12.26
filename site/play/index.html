@@ -7,7 +7,7 @@
     <link rel="icon" href="art/zombie.webp" />
     <title>Не оглядывайся</title>
     <link rel="preload" href="art/RussoOne-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css?v=72" />
+    <link rel="stylesheet" href="style.css?v=73" />
   </head>
   <body>
     <svg hidden>
@@ -35,7 +35,7 @@
       <canvas id="yard"></canvas><canvas id="c"></canvas>
       <section class="scr" id="menu">
         <header>
-          <span class="coins" id="m-coins"></span
+          <div class="money"><span class="coins" id="m-coins"></span><button class="cans-btn" aria-label="Банки тушёнки"><svg class="can"><use href="#i-can" /></svg><span>0</span><i>+</i></button></div
           ><button id="stash">
             <svg viewBox="0 0 24 24">
               <path d="M3 9h18v12H3zM2 6h20v5H2zm10 0v15M12 6C3 7 5 -3 12 6C19 -3 21 7 12 6" /></svg
@@ -66,7 +66,7 @@
         <header>
           <button class="round home" aria-label="Назад">←</button>
           <h2>УРОВНИ</h2>
-          <span class="coins" id="l-coins"></span>
+          <div class="money"><span class="coins" id="l-coins"></span><button class="cans-btn" aria-label="Банки тушёнки"><svg class="can"><use href="#i-can" /></svg><span>0</span><i>+</i></button></div>
         </header>
         <nav id="routes" aria-label="Локации"></nav><div id="lv"></div>
       </section>
@@ -74,7 +74,7 @@
         <header>
           <button class="round home" aria-label="Назад">←</button>
           <h2>ТАЙНИК</h2>
-          <span class="coins" id="balance"></span>
+          <div class="money"><span class="coins" id="balance"></span><button class="cans-btn" aria-label="Банки тушёнки"><svg class="can"><use href="#i-can" /></svg><span>0</span><i>+</i></button></div>
         </header>
         <div id="rhead"><h2 id="rtitle"></h2><p id="rsub"></p></div>
         <div class="daily">
@@ -100,9 +100,7 @@
             <h2>МАГАЗИН</h2>
             <div class="money">
               <span class="coins" id="a-coins">0</span>
-              <button id="cans-btn" aria-label="Банки тушёнки">
-                <svg class="can"><use href="#i-can" /></svg><span id="a-cans">0</span><i>+</i>
-              </button>
+              <button class="cans-btn" aria-label="Банки тушёнки"><svg class="can"><use href="#i-can" /></svg><span>0</span><i>+</i></button>
             </div>
           </header>
           <canvas id="prev"></canvas>
@@ -165,8 +163,8 @@
     <script src="engine.js?v=72"></script>
     <script src="guns.js"></script>
     <script src="scene.js?v=71"></script>
-    <script src="rewards.js?v=72"></script>
-    <script src="shop.js?v=72"></script>
-    <script src="app.js?v=72"></script>
+    <script src="rewards.js?v=73"></script>
+    <script src="shop.js?v=73"></script>
+    <script src="app.js?v=73"></script>
   </body>
 </html>

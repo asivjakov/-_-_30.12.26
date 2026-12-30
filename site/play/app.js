@@ -292,7 +292,9 @@ function onEnd() {
     record.unlocked = Math.max(record.unlocked, i + 2);
     const first = record.best[i] == null;
     if (first || g.coins > record.best[i]) record.best[i] = g.coins;
-    SV.chests.push(rollChest(g.lv.area ? LV.length : i, first));
+    // Сундук только за первое прохождение уровня
+    g.chest = first;
+    if (first) SV.chests.push(rollChest(g.lv.area ? LV.length : i));
   } else {
     adDue = countLoss();
     vib([60, 40, 120]);
@@ -465,9 +467,7 @@ function loop(n) {
       }
       if (g.state === 'win' && g.endT > 0.5) {
         const title = i === routes[area].levels.length - 1 ? (g.lv.area ? 'МАРШРУТ ПРОЙДЕН' : 'ТЫ ДОМА') : 'ВЫБРАЛСЯ';
-        // Сначала сундук за уровень, меню только после «Открыть» и «Дальше»
-        rewardFlow(title, `Убито зомби: ${g.kills} · монет: ${g.coins}`, () => {
-          show('game');
+        const results = () =>
           panel(
             title,
             '#ffd98a',
@@ -478,7 +478,13 @@ function loop(n) {
               ['В меню', toMenu],
             ],
           );
-        });
+        // Сначала сундук за уровень, меню только после «Открыть» и «Дальше»
+        if (g.chest)
+          rewardFlow(title, `Убито зомби: ${g.kills} · монет: ${g.coins}`, () => {
+            show('game');
+            results();
+          });
+        else results();
       }
     }
   }

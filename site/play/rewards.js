@@ -11,7 +11,7 @@ const CHESTS = {
   epic: { skin: 0.05, tier: 'epic', coins: [15, 20, 30, 45, 60] },
   legendary: { skin: 0.1, tier: 'legendary', coins: [50, 75, 100, 150, 200] },
 };
-// Какой сундук выпадает за победу. Остаток до 100% — обычный
+// Какой сундук выпадает за первое прохождение уровня. Остаток до 100% — обычный
 const EARLY_LEVELS = 8;
 const DROPS = {
   early: { epic: 0.35, rare: 0.5 },
@@ -24,15 +24,14 @@ function lockedSkins(type) {
     SKINS.filter((s) => s.rarity.id === CHESTS[type].tier && !skinsOf(w.id).includes(s.id)).map((s) => ({ w, s })),
   );
 }
-// Вызывать после записи победы в SV.best, first — уровень пройден впервые.
+// Вызывать только за первое прохождение, после записи победы в SV.best.
 // За уровни 1–8 ровно один раз выпадает легендарный: шанс 1 к числу оставшихся уровней, поэтому
-// на последнем из них он уже неизбежен. Повторы идут с шансами поздних уровней; легендарный они
-// дают, только если все восемь пройдены, а он ещё не выдан (старые сохранения)
-function rollChest(level, first) {
-  const early = first && level < EARLY_LEVELS;
-  if (level < EARLY_LEVELS && !SV.legend) {
+// на последнем из них он уже неизбежен
+function rollChest(level) {
+  const early = level < EARLY_LEVELS;
+  if (early && !SV.legend) {
     const left = LV.slice(0, EARLY_LEVELS).filter((l) => SV.best[l.index] == null).length;
-    if ((first || !left) && Math.random() * (left + 1) < 1) {
+    if (Math.random() * (left + 1) < 1) {
       SV.legend = true;
       return 'legendary';
     }
@@ -43,6 +42,12 @@ function rollChest(level, first) {
     roll -= chance;
   }
   return 'common';
+}
+// Старые сохранения: все восемь уровней пройдены до появления гарантии, выдать сундук сразу
+if (!SV.legend && LV.slice(0, EARLY_LEVELS).every((l) => SV.best[l.index] != null)) {
+  SV.legend = true;
+  SV.chests.push('legendary');
+  save();
 }
 function claim(t) {
   if (t <= SV.claim) return false;
@@ -245,11 +250,11 @@ function renderLoot(result = '', rarity = '') {
         : 'Открыть сундук'
       : rewardDone
         ? 'Дальше'
-        : 'Пройди уровень за сундук';
+        : 'Пройди новый уровень';
   $('info').className = result ? ('won ' + rarity).trim() : '';
   $('info').textContent =
     result ||
-    (n ? chestText(type) : 'За каждую победу выпадает сундук');
+    (n ? chestText(type) : 'Сундук выпадает за каждый новый пройденный уровень');
 }
 $('claim').onclick = () => {
   if (!spinning && claim(day())) {

@@ -25,13 +25,15 @@ function lockedSkins(type) {
     SKINS.filter((s) => s.rarity.id === type && !skinsOf(w.id).includes(s.id)).map((s) => ({ w, s })),
   );
 }
-// Вызывать после записи победы в SV.best. За уровни 1–8 ровно один раз выпадает легендарный:
-// шанс 1 к числу оставшихся уровней, поэтому на последнем из них он уже неизбежен
-function rollChest(level) {
-  const early = level < EARLY_LEVELS;
-  if (early && !SV.legend) {
+// Вызывать после записи победы в SV.best, first — уровень пройден впервые.
+// За уровни 1–8 ровно один раз выпадает легендарный: шанс 1 к числу оставшихся уровней, поэтому
+// на последнем из них он уже неизбежен. Повторы идут с шансами поздних уровней; легендарный они
+// дают, только если все восемь пройдены, а он ещё не выдан (старые сохранения)
+function rollChest(level, first) {
+  const early = first && level < EARLY_LEVELS;
+  if (level < EARLY_LEVELS && !SV.legend) {
     const left = LV.slice(0, EARLY_LEVELS).filter((l) => SV.best[l.index] == null).length;
-    if (Math.random() * (left + 1) < 1) {
+    if ((first || !left) && Math.random() * (left + 1) < 1) {
       SV.legend = true;
       return 'legendary';
     }

@@ -174,20 +174,21 @@ test('Skin rarities and chest odds', () => {
     near(got / N, skin, type);
   }
   m.run('SV.legend=true');
-  for (const [level, want] of [
-    [0, { common: 0.15, rare: 0.5, epic: 0.35, legendary: 0 }],
-    [7, { common: 0.15, rare: 0.5, epic: 0.35, legendary: 0 }],
-    [8, { common: 0.59, rare: 0.3, epic: 0.1, legendary: 0.01 }],
+  for (const [level, first, want] of [
+    [0, true, { common: 0.15, rare: 0.5, epic: 0.35, legendary: 0 }],
+    [7, true, { common: 0.15, rare: 0.5, epic: 0.35, legendary: 0 }],
+    [0, false, { common: 0.59, rare: 0.3, epic: 0.1, legendary: 0.01 }],
+    [8, true, { common: 0.59, rare: 0.3, epic: 0.1, legendary: 0.01 }],
   ]) {
-    const got = m.run(`var h={};for(let i=0;i<${N};i++){const c=rollChest(${level});h[c]=(h[c]||0)+1}h`);
+    const got = m.run(`var h={};for(let i=0;i<${N};i++){const c=rollChest(${level},${first});h[c]=(h[c]||0)+1}h`);
     for (const type in want) near((got[type] || 0) / N, want[type], level + type);
   }
 });
 test('Levels 1-8 give exactly one legendary chest, evenly spread', () => {
   const m = model();
   const at = m.run(`var at=Array(8).fill(0);for(let k=0;k<8000;k++){SV.best={};SV.legend=false;let n=0;
-    for(let i=0;i<8;i++){SV.best[i]=1;if(rollChest(i)==='legendary'){n++;at[i]++}}if(n!==1)throw new Error('got '+n)}at`);
+    for(let i=0;i<8;i++){SV.best[i]=1;if(rollChest(i,true)==='legendary'){n++;at[i]++}}if(n!==1)throw new Error('got '+n)}at`);
   for (const n of at) assert.ok(n > 850 && n < 1150, String(at));
   m.run('SV.best=Object.fromEntries(LV.map(l=>[l.index,1]));SV.legend=false');
-  assert.equal(m.run('rollChest(3)'), 'legendary');
+  assert.equal(m.run('rollChest(3,false)'), 'legendary');
 });

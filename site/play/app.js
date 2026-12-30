@@ -254,8 +254,9 @@ function onEnd() {
   if (g.state === 'win') {
     const i = g.lv.index;
     SV.unlocked = Math.max(SV.unlocked, i + 2);
-    if (SV.best[i] == null || g.coins > SV.best[i]) SV.best[i] = g.coins;
-    SV.chests.push(rollChest(i));
+    const first = SV.best[i] == null;
+    if (first || g.coins > SV.best[i]) SV.best[i] = g.coins;
+    SV.chests.push(rollChest(i, first));
   } else {
     vib([60, 40, 120]);
     sound('hit');

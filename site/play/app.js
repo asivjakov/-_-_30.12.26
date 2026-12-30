@@ -417,7 +417,7 @@ function loop(n) {
       const i = g.lv.index;
       if (g.state === 'dead' && g.endT >= 0.8)
         panel(
-          'ТЕБЯ СОЖРАЛИ',
+          g.killer === 'pack' ? 'ДОСТАВЛЕНО' : 'ТЕБЯ СОЖРАЛИ',
           '#e02020',
           [
             `Пробежал ${Math.round(g.dist)} из ${g.lv.length} м`,

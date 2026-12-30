@@ -166,6 +166,7 @@ const vib = (ms) => {
 
 /* ================= ЛОГИКА ================= */
 const PZ = 2.6;
+const aimTime = 0.52, flightTime = 0.48;
 class Game {
   constructor(lv, demo = false, baseWeapon = WEAP[0]) {
     const weapon = weaponStats(baseWeapon);
@@ -184,6 +185,8 @@ class Game {
       state: 'run',
       things: [],
       next: 34,
+      delivery: null,
+      courierAt: 90 + Math.random() * 45,
       ammo: weapon.mag,
       reload: 0,
       cd: 0,
@@ -194,6 +197,31 @@ class Game {
   }
   move(d) {
     if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + d));
+  }
+  die(killer) {
+    this.state = 'dead';
+    this.killer = killer;
+    this.endT = 0;
+    this.trigger = false;
+    onEnd();
+  }
+  updateDelivery(dt) {
+    const shot = this.delivery;
+    if (!shot) return;
+    if (!shot.launched && shot.owner.dieT >= 0) {
+      this.delivery = null;
+      return;
+    }
+    shot.age += dt;
+    if (!shot.launched && shot.age >= aimTime) {
+      shot.launched = true;
+      shot.owner.thrown = true;
+      shot.distance = shot.owner.wz - this.dist - PZ;
+    }
+    if (shot.age >= aimTime + flightTime) {
+      this.delivery = null;
+      if (Math.abs(this.px - shot.target) < 0.9) this.die('pack');
+    }
   }
   update(dt) {
     this.t += dt;
@@ -221,6 +249,8 @@ class Game {
     for (const tr of this.tracers) tr.age += dt;
     this.tracers = this.tracers.filter((tr) => tr.age < 0.12);
     this.px += (laneX(this.lane) - this.px) * Math.min(1, dt * 16);
+    this.updateDelivery(dt);
+    if (this.state !== 'run') return;
     this.spawn();
     this.danger = 0;
     for (const th of this.things) {
@@ -240,6 +270,11 @@ class Game {
       th.hitT = Math.max(0, th.hitT - dt);
       th.wz -= th.v * dt;
       const z = th.wz - this.dist;
+      if (th.type === 'courier' && !th.thrown && !this.delivery &&
+          z > PZ && z - PZ <= (lv.speed + th.v) * 1.32) {
+        this.delivery = { owner: th, target: laneX(this.lane), age: 0, launched: false };
+        vib(35);
+      }
       if (th.type === 'babka' && !th.switched && z < lv.speed * 2 + 8) {
         th.switched = true;
         const o = [];
@@ -262,11 +297,7 @@ class Game {
       th.x += (th.tx - th.x) * Math.min(1, dt * 3.5);
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (z > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
-        this.state = 'dead';
-        this.killer = th.type; // кто убил: от этого зависит скример
-        this.endT = 0;
-        this.trigger = false;
-        onEnd();
+        this.die(th.type);
         return;
       }
       if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9 + span)
@@ -307,6 +338,15 @@ class Game {
       R = Math.random;
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
+      // Give each courier a clear approach and room to dodge on either side.
+      if ((lv.index >= 2 || lv.area) && z >= this.courierAt && z < lv.length - 36) {
+        const lane = Math.floor(R() * 3);
+        this.things.push(this.zombie(z, lane, 'courier', 7, 2 + Math.floor(lv.index / 9)));
+        this.coinsAt(z, [lane]);
+        this.courierAt = z + 190 + R() * 90;
+        this.next += lv.gap + 22;
+        continue;
+      }
       if (lv.index >= 2 && R() < 0.06 + lv.index * 0.012) {
         // Толстый: медленный, живучий, перекрывает два ряда, третий всегда свободен
         const l = R() < 0.5 ? 0 : 1,

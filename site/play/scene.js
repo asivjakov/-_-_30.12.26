@@ -17,7 +17,7 @@ addEventListener('resize', resize);
 async function loadArt() {
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes), 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes), 'pack', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=64';
       await img.decode();
@@ -184,6 +184,7 @@ function enemyCycle(th, time) {
     case 'fat':
       hz = cl(0.42 + th.v * 0.4, 0.5, 0.75);
       break;
+    case 'courier':
     case 'runner':
       hz = cl(1.05 + th.v * 0.12, 1.48, 2.25);
       break;
@@ -195,8 +196,8 @@ function enemyCycle(th, time) {
   }
   return th.seed + time * hz;
 }
-function drawEnemy(th, t, h, width) {
-  const gait = gaits[th.type],
+function drawEnemy(th, t, h, width, shot) {
+  const gait = th.type === 'courier' ? gaits.runner : gaits[th.type],
     death = cl(th.dieT / 0.5);
   const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
   const index = pose(gait, cycle);
@@ -214,6 +215,14 @@ function drawEnemy(th, t, h, width) {
   ctx.rotate(limp * sway + turn * 0.18 + death * 1.2 + stagger);
   if (th.hitT > 0) ctx.scale(1 + th.hitT * 0.5, 1 - th.hitT * 0.5);
   if (th.seed > 0.5) ctx.scale(-1, 1);
+  if (th.type === 'courier' && !th.thrown) {
+    const lift = shot?.owner === th ? shot.age / aimTime : 0;
+    ctx.save();
+    ctx.translate(h * (0.06 + lift * 0.21), -h * (0.79 + lift * 0.28));
+    ctx.rotate(-0.15 + lift * 0.6);
+    ctx.drawImage(art.pack, -h * 0.27, -h * 0.26, h * 0.54, h * 0.52);
+    ctx.restore();
+  }
   drawPose(gait, index, h, width);
   if (th.hitT > 0) {
     ctx.globalCompositeOperation = 'lighter';
@@ -396,8 +405,20 @@ function world(g) {
       ctx.fillText('★', 0, 0);
     } else {
       const h = unit * d * (th.fat ? 1.5 : 1.19);
-      drawEnemy(th, g.t, h, th.fat ? W * 0.62 * d : (h * 2) / 3);
+      drawEnemy(th, g.t, h, th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery);
     }
+    ctx.restore();
+  }
+  const shot = g.delivery;
+  if (shot) {
+    const x = xAt(shot.target, 1);
+    ctx.save();
+    ctx.fillStyle = '#ff37004d';
+    ctx.fillRect(x - W * 0.135, H * 0.56, W * 0.27, H * 0.29);
+    ctx.fillStyle = '#ffcf36';
+    ctx.font = 'bold ' + W * 0.043 + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
     ctx.restore();
   }
   const px = xAt(g.px, 1),
@@ -423,6 +444,18 @@ function world(g) {
   const mx = pivotX + handX * Math.cos(lean) - handY * Math.sin(lean),
     my = pivotY + handX * Math.sin(lean) + handY * Math.cos(lean);
   shots(g, mx, my, unit, depth, xAt, yAt);
+  if (shot?.launched) {
+    const u = cl((shot.age - aimTime) / flightTime);
+    const d = depth(PZ + shot.distance * (1 - u));
+    const x = xAt(shot.owner.x * (1 - u) + shot.target * u, d);
+    const y = yAt(d) - unit * d * (1.24 - 0.65 * u + 1.6 * Math.sin(Math.PI * u));
+    const size = unit * d * 0.64;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(u * tau);
+    ctx.drawImage(art.pack, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
   const light = ctx.createRadialGradient(px, H * 0.57, W * 0.18, px, H * 0.57, H * 0.62);
   light.addColorStop(0, 'transparent');
   light.addColorStop(1, 'rgba(2,6,9,' + (0.55 + g.lv.dark * 0.48) + ')');
@@ -466,6 +499,11 @@ function scream(t, w, h, killer) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
+  if (killer === 'pack') {
+    const size = w * (1.2 + t);
+    ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
+    return;
+  }
   if (killer === 'fat') {
     // у гиганта нет портрета: берём крупно один кадр из его анимации
     const img = art.heavy,

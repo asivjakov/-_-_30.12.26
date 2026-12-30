@@ -223,3 +223,20 @@ test('Side routes keep independent progress and leave the campaign intact', () =
   assert.deepEqual(load().best, { 0: 12 });
   assert.equal(model(load()).run("progress('forest').unlocked"), 2);
 });
+
+test('Courier locks a lane, can be interrupted only before release and throws once', () => {
+  for (const [action, result] of [['', 'pack'], ['g.move(1)', 'run'],
+    ['enemy.dieT=0', 'run'], ['advance(55); enemy.dieT=0', 'pack']]) {
+    const { run } = model();
+    run(`function onEnd() {}
+      const g = new Game(LV[2]), enemy = g.zombie(PZ + 24, 0, 'courier', 7, 2);
+      g.things.push(enemy);
+      g.next = 500;
+      function advance(n) { while(n--) g.update(0.01); }
+      advance(2);`);
+    assert.equal(run('g.delivery.target'), 0);
+    run(action + '; advance(155)');
+    assert.equal(run('g.killer || g.state'), result);
+    assert.equal(run('g.delivery'), null);
+  }
+});

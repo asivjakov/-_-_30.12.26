@@ -179,6 +179,15 @@ function warningVisible(shot) {
   return shot.owner.type === 'drunk' ? shot.age < shot.aim :
     shot.age < 0.09 || (shot.age >= 0.16 && shot.age < 0.25);
 }
+const powers = {
+  shield: { name: 'Щит', seconds: 5, tip: 'Защита от зомби и бросков · 5 с' },
+  slow: { name: 'Замедление', seconds: 5, tip: 'Зомби вдвое медленнее · 5 с' },
+  volley: { name: 'Град стрел', seconds: 0.6, tip: 'Залп по всему ряду впереди' },
+  magnet: { name: 'Магнит', seconds: 15, tip: 'Монеты со всех полос · 15 с' },
+};
+const powerIds = Object.keys(powers);
+const charges = id => SV.powers?.[id] ?? 0;
+
 class Game {
   constructor(lv, demo = false, baseWeapon = WEAP[0]) {
     const weapon = weaponStats(baseWeapon);
@@ -198,6 +207,7 @@ class Game {
       things: [],
       next: 34,
       delivery: null,
+      until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
       drunkUntil: 0,
       drunkAt: 235,
       nextThrower: 0,
@@ -214,6 +224,31 @@ class Game {
       trigger: false,
       tracers: [],
     });
+  }
+  usePower(id) {
+    if (this.demo || this.state !== 'run' || !powerIds.includes(id) ||
+        charges(id) < 1 || this.until[id] > this.t) return false;
+    SV.powers[id]--;
+    save();
+    this.until[id] = this.t + powers[id].seconds;
+    if (id === 'volley') {
+      this.volleyX = laneX(this.lane);
+      for (const th of this.things) {
+        if (th.coin || th.dieT >= 0 || th.wz < this.dist + PZ - 0.3) continue;
+        if (Math.abs(th.x - this.volleyX) <= (th.fat ? 1 : 0.9)) {
+          th.hp = 0;
+          th.hitT = 0.12;
+          this.kill(th);
+        }
+      }
+    }
+    vib(35);
+    return true;
+  }
+  kill(enemy) {
+    enemy.dieT = 0;
+    this.kills++;
+    this.coins++;
   }
   move(d) {
     if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + (this.t < this.drunkUntil ? -d : d)));
@@ -240,7 +275,7 @@ class Game {
     }
     if (shot.age >= shot.aim + shot.flight) {
       this.delivery = null;
-      if (Math.abs(this.px - shot.target) < 0.9) {
+      if (this.t >= this.until.shield && Math.abs(this.px - shot.target) < 0.9) {
         if (shot.owner.type === 'drunk') {
           this.drunkUntil = this.t + 5;
           vib([45, 50, 45]);
@@ -263,7 +298,12 @@ class Game {
     const since = this.t - this.whistleAt;
     const boosted = Math.max(0, Math.min(5, since) - Math.max(0, since - dt));
     this.boostLeft = since >= 0 ? Math.max(0, 5 - since) : 0;
-    this.extraStride += boosted;
+    // Slow halves the current zombie speed, including the whistle multiplier.
+    const slowed = Math.max(0, Math.min(dt, this.until.slow - this.t + dt));
+    const overlap = Math.max(0, Math.min(this.t, this.until.slow, this.whistleAt + 5)
+      - Math.max(this.t - dt, this.whistleAt));
+    const enemyDt = dt + boosted - (slowed + overlap) / 2;
+    this.extraStride += enemyDt - dt;
     this.dist += lv.speed * dt;
     this.cd -= dt;
     if (this.reload > 0) {
@@ -286,7 +326,10 @@ class Game {
     for (const th of this.things) {
       if (th.coin) {
         const z = th.wz - this.dist;
-        if (!th.taken && z > PZ - 1.2 && z < PZ + 0.6 && Math.abs(th.x - this.px) < 0.9) {
+        if (this.t < this.until.magnet && z < PZ + lv.speed * 0.45 && z > PZ - 1.2)
+          th.pulled = true;
+        if (th.pulled) th.x += (this.px - th.x) * Math.min(1, dt * 13);
+        if (!th.taken && z > PZ - 1.2 && z < PZ + 0.6 && (th.pulled || Math.abs(th.x - this.px) < 0.9)) {
           th.taken = true;
           this.coins++;
           vib(8);
@@ -299,8 +342,8 @@ class Game {
       }
       th.hitT = Math.max(0, th.hitT - dt);
       const previousZ = th.wz - this.dist + lv.speed * dt;
-      th.wz -= th.v * (dt + boosted);
-      const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
+      th.wz -= th.v * enemyDt;
+      const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1) * (this.t < this.until.slow ? 0.5 : 1);
       const z = th.wz - this.dist;
       if (throws[th.type] && !th.thrown && !this.delivery &&
           z > PZ && z - PZ <= closingSpeed * throws[th.type].approach) {
@@ -330,16 +373,16 @@ class Game {
           th.tx = laneX(th.lane);
         }
       }
-      th.x += (th.tx - th.x) * Math.min(1, dt * (th.superBabka ? 12 : 3.5));
+      th.x += (th.tx - th.x) * Math.min(1, (dt - slowed / 2) * (th.superBabka ? 12 : 3.5));
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
-      if (previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
+      if (this.t >= this.until.shield && previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
         this.die(th.type);
         return;
       }
       // Crossing the entire collision window alive is the only way to signal.
       if (th.type === 'cop' && !th.signalled && z <= PZ - 0.8) {
         th.signalled = true;
-        this.whistleAt = this.t + 0.32;
+        if (this.t >= this.until.shield) this.whistleAt = this.t + 0.32;
       }
       if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9 + span)
         this.danger = Math.max(this.danger, 1 - (z - PZ) / (28 - PZ));
@@ -489,9 +532,7 @@ class Game {
       tg.wz += 0.35;
       this.tracers.push({ x: tg.x, z: best, hit: true, age: 0 });
       if (tg.hp <= 0) {
-        tg.dieT = 0;
-        this.kills++;
-        this.coins++;
+        this.kill(tg);
         vib(30);
       }
     } else this.tracers.push({ x: this.px, z: w.range, hit: false, age: 0 });

@@ -4,7 +4,7 @@ const day = (date = new Date()) =>
   Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
 const nextDay = (t) => (t - SV.claim === 1 ? SV.streak % 7 : 0);
 const pick = (items) => items[Math.floor(Math.random() * items.length)];
-// Что лежит в сундуке: skin — шанс скина редкости tier, иначе монеты из списка
+// Что лежит в сундуке: skin — шанс скина редкости tier, coins — варианты монет
 const CHESTS = {
   common: { skin: 0.1, tier: 'rare', coins: [5, 8, 12, 20, 30] },
   rare: { skin: 0.07, tier: 'rare', coins: [8, 12, 16, 25, 40] },
@@ -54,13 +54,46 @@ function claim(t) {
   save();
   return true;
 }
+// Each pair is [charges, percent]. Bonus tiers roll each pair independently.
+const powerDrops = {
+  common: { bonus: false, odds: [[1, 5], [2, 1]] },
+  rare: { bonus: false, odds: [[1, 15], [2, 5], [3, 1]] },
+  epic: { bonus: true, odds: [[2, 50], [3, 30], [5, 20], [10, 10]] },
+  legendary: { bonus: true, odds: [[3, 70], [5, 40], [10, 20], [25, 10], [100, 1]] },
+};
+function rollCharges(type, roll, skinChance) {
+  const { bonus, odds } = powerDrops[type];
+  if (bonus) return odds.filter(([, pct]) => Math.random() < pct / 100).map(([count]) => count);
+  if (roll < skinChance) return [];
+  let threshold = skinChance;
+  for (const [count, percent] of odds) {
+    threshold += percent;
+    if (roll < threshold) return [count];
+  }
+  return [];
+}
 function drawPrize() {
   const type = SV.chests.pop();
   if (!type) return null;
-  const pool = lockedSkins(type),
-    prize = pool.length && Math.random() < CHESTS[type].skin ? pick(pool) : coinPrize(type);
+  const pool = lockedSkins(type);
+  const roll = Math.floor(Math.random() * 100);
+  const skinChance = Math.round(CHESTS[type].skin * 100);
+  const packs = rollCharges(type, roll, skinChance);
+  const bonus = powerDrops[type].bonus;
+  const prize = packs.length && !bonus ? {} :
+    pool.length && roll < skinChance ? pick(pool) : coinPrize(type);
   if (prize.coins) SV.coins += prize.coins;
-  else SV.skins[prize.w.id] = [...skinsOf(prize.w.id), prize.s.id];
+  if (prize.s) SV.skins[prize.w.id] = [...skinsOf(prize.w.id), prize.s.id];
+  // Each successful roll picks a power independently. Combine duplicate icons only.
+  for (const count of packs) {
+    const id = pick(powerIds);
+    SV.powers ??= {};
+    SV.powers[id] = charges(id) + count;
+    if (bonus) {
+      prize.bonus ??= {};
+      prize.bonus[id] = (prize.bonus[id] || 0) + count;
+    } else prize.power = { id, count };
+  }
   save();
   return prize;
 }
@@ -102,10 +135,21 @@ function dailyCheck() {
 function chestText(type) {
   const { skin, tier, coins } = CHESTS[type],
     range = `${coins[0]}–${coins.at(-1)} монет`;
-  if (!lockedSkins(type).length) return 'Внутри ' + range + '\nСкины этой редкости для твоего оружия уже собраны';
-  return `${RARITY[tier].name} скин ${Math.round(skin * 100)}%\nИначе ${range}`;
+  const { bonus, odds } = powerDrops[type];
+  const chances = odds.map(([n, pct]) => `×${n} — ${pct}%`).join(' · ');
+  const skinPct = lockedSkins(type).length ? Math.round(skin * 100) : 0;
+  const coinPct = 100 - skinPct - (bonus ? 0 : odds.reduce((sum, pair) => sum + pair[1], 0));
+  const skinLine = skinPct ? `${RARITY[tier].name} скин ${skinPct}%\n` : '';
+  return skinLine + `${range} · ${coinPct}%\n` +
+    (bonus ? 'Бонусы · отдельные шансы' : 'Ульта вместо монет') + '\n' + chances;
 }
-function renderLoot(result = '', rarity = '') {
+function renderLoot(result = '', rarity = '', bonus = null) {
+  $('extra').hidden = !bonus;
+  if (bonus) {
+    $('extra').innerHTML = Object.entries(bonus).map(([id, count]) =>
+      `<span><i class="badge ${id}"></i>+${count} · ${powers[id].name}</span>`
+    ).join('');
+  }
   const t = day(),
     available = t > SV.claim,
     index = available ? nextDay(t) : SV.streak - 1;
@@ -191,7 +235,9 @@ $('open').onclick = () => {
     const card = document.createElement('div');
     strip.append(card);
     if (item.coins) card.innerHTML = '<span class="star">★</span>+' + item.coins;
-    else {
+    else if (item.power) {
+      card.innerHTML = `<i class="badge ${item.power.id}"></i>×${item.power.count}`;
+    } else {
       const c = document.createElement('canvas');
       card.className = item.s.rarity.id;
       card.append(c, item.s.name);
@@ -211,11 +257,16 @@ $('open').onclick = () => {
     if (scr !== 'loot') return;
     sound('coin');
     vib(45);
+    if (prize.power) {
+      renderLoot(powers[prize.power.id].name + ' ×' + prize.power.count);
+      return;
+    }
     renderLoot(
       prize.coins
         ? 'Получено +' + prize.coins + ' мон.'
         : prize.s.rarity.name + ' скин «' + prize.s.name + '»\n' + prize.w.name,
       prize.coins ? '' : prize.s.rarity.id,
+      prize.bonus,
     );
   };
 };

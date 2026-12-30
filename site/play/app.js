@@ -241,9 +241,32 @@ $('sbuy').onclick = () => {
   renderArm();
 };
 
+const powerBar = $('powers');
+powerBar.innerHTML = powerIds.map(id =>
+  `<button class="badge ${id}" data-power="${id}" title="${powers[id].name} · ${powers[id].tip}"><b></b></button>`
+).join('');
+function renderPowers() {
+  powerBar.hidden = game.state !== 'run';
+  for (const button of powerBar.children) {
+    const id = button.dataset.power, left = game.until[id] - game.t;
+    const label = left > 0 ? (id === 'volley' ? '⚡' : Math.ceil(left) + 'с') : '×' + charges(id);
+    if (button.firstChild.textContent === label) continue;
+    button.firstChild.textContent = label;
+    button.classList.toggle('active', left > 0);
+    button.disabled = left > 0 || !charges(id);
+    button.setAttribute('aria-label', powers[id].name + ' ' + label);
+  }
+}
+function activatePower(id) {
+  if (scr !== 'game' || paused || !game?.usePower(id)) return;
+  renderPowers();
+  sound(id === 'volley' ? 'shot' : 'coin');
+}
+powerBar.onclick = e => activatePower(e.target.closest('[data-power]')?.dataset.power);
 function start(i) {
   const w = wById(SV.weapon);
   game = new Game(routes[area].levels[i], false, w);
+  renderPowers();
   paused = false;
   ended = false;
   shownEnd = '';
@@ -303,7 +326,9 @@ function doPause() {
   panel(
     'ПАУЗА',
     '#fff',
-    [],
+    [`<div class="power-guide">${powerIds.map(id =>
+      `<div><i class="badge ${id}"></i><span>${powers[id].name} ×${charges(id)}<small>${powers[id].tip}</small></span></div>`
+    ).join('')}<small>Заряды выпадают из сундуков</small></div>`],
     [
       [
         'Продолжить',
@@ -368,6 +393,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (paused) return;
+  if (!e.repeat && /^Digit[1-4]$/.test(e.code)) activatePower(powerIds[Number(e.code.at(-1)) - 1]);
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
     if (!e.repeat) game.move(-1);
     e.preventDefault();
@@ -396,6 +422,7 @@ function loop(n) {
       b = game.coins,
       before = game.t;
     game.update(dt);
+    renderPowers();
     if (game.state === 'run' && before < game.whistleAt && game.t >= game.whistleAt) sound('whistle');
     if (a !== game.lastShot) sound('shot');
     if (b !== game.coins) sound('coin');

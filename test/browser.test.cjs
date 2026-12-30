@@ -434,3 +434,86 @@ test('An ad follows every third loss, also across reloads', () => {
   m.run('save()');
   assert.equal(model(m.load()).run('[countLoss(), countLoss()].map(Number).join("")'), '01');
 });
+test('Common and rare charges replace the primary prize at the specified rates', () => {
+  for (const [type, expected] of [
+    ['common', {skin:10, coins:84, 1:5, 2:1}],
+    ['rare', {skin:7, coins:72, 1:15, 2:5, 3:1}],
+  ]) {
+    const { run } = model();
+    const counts = {};
+    for (let n=0; n<100; n++) {
+      const item = run(`SV.chests=['${type}'];SV.skins={};Math.random=()=>${(n+.5)/100};drawPrize()`);
+      assert.equal(Object.keys(item).filter(k=>['power','coins','s','bonus'].includes(k)).length,1);
+      const key = item.power?.count ?? (item.s ? 'skin' : 'coins');
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    assert.deepEqual(counts, expected);
+  }
+});
+test('Epic and legendary rolls preserve the main prize and combine duplicate powers', () => {
+  for (const [type, thresholds, amounts] of [
+    ['epic',[.5,.3,.2,.1],[2,3,5,10]],
+    ['legendary',[.7,.4,.2,.1,.01],[3,5,10,25,100]],
+  ]) {
+    for(let mask=0;mask<2**thresholds.length;mask++) {
+      const m = model({chests:[type]});
+      const rolls=thresholds.map((t,i)=>t-((mask>>i)&1)*.001);
+      const total=amounts.reduce((sum,n,i)=>sum+n*((mask>>i)&1),0);
+      m.run(`const rolls=[0,${rolls.join(',')}];Math.random=()=>rolls.shift() ?? 0`);
+      assert.equal(m.run('!!drawPrize().s'),true);
+      assert.equal(model(m.load()).run("charges('shield')"),total);
+      if(total) {
+        assert.equal(m.run("new Game(LV[0]).usePower('shield')"),true);
+        assert.equal(model(m.load()).run("charges('shield')"),total-1);
+      }
+    }
+  }
+});
+test('Shield prevents body and projectile hits and cannot be stacked', () => {
+  const {run} = model({powers:{shield:2}});
+  run(`function onEnd() {}
+    const g = new Game(LV[0]); g.next=500;
+    const z = g.zombie(PZ,1,'fat',1,5);
+    z.fat = true; g.things.push(z);
+    g.usePower('shield')`);
+  assert.equal(run("g.usePower('shield')"),false);
+  for (const type of ['drunk','courier']) {
+    run(`g.delivery={owner:{type:'${type}'},launched:true,age:1,target:0,...throws.${type}};g.update(.01)`);
+  }
+  assert.equal(run('g.state'), 'run');
+  assert.equal(run('g.drunkUntil'),0);
+  assert.equal(run("charges('shield')"),1);
+  assert.equal(run("g.t=5;g.things=[g.zombie(g.dist+PZ,1,'walker',1,2)];g.update(.01);g.state"),'dead');
+});
+test('Slow lasts five seconds, halves whistle speed and leaves player speed unchanged', () => {
+  for (const whistle of [0, Infinity]) {
+    const {run}=model({powers:{slow:1}});
+    assert.ok(run(`
+      const g=new Game(LV[0]), z=g.zombie(200,2,'runner',8,3);
+      g.things=[z];g.next=500;g.whistleAt=${whistle};
+      g.usePower('slow');for(let i=0;i<600;i++)g.update(.01);
+      Math.abs(z.wz - ${200-8*(whistle===0?6:3.5)}) < .001 && Math.abs(g.dist-6*g.lv.speed)<.001`));
+  }
+});
+test('Volley clears only the forward lane and magnet collects across all lanes', () => {
+  const {run}=model({powers:{magnet:1,volley:1}});
+  run(`const g=new Game(LV[0]); g.next=500;
+    const heavy=g.zombie(45,0,'fat',1,10); heavy.fat=true; heavy.x=-.9;
+    g.things=[heavy,g.zombie(22,1,'cop',4,4),g.zombie(18,2,'walker',1,1),
+      ...[-1.8,0,1.8].map(x=>({coin:true,wz:6,x}))];
+    g.usePower('volley');g.usePower('magnet');for(let i=0;i<40;i++)g.update(.01)`);
+  assert.equal(run('g.kills'),2);
+  assert.equal(run('g.coins'),5);
+  assert.equal(run('g.ammo === g.weapon.mag'),true);
+  assert.equal(run("g.t=16;g.things=[{coin:true,wz:g.dist+PZ,x:1.8}];g.update(.01);g.coins"),5);
+});
+
+test('One legendary chest can grant three magnets and five volleys independently', () => {
+  const m = model({chests:['legendary']});
+  m.run(`const rolls = [.8, .2, .2, .9, .9, .9, 0, .9, .6];
+    Math.random = () => rolls.shift()`);
+  const prize = m.run('drawPrize()');
+  assert.equal(prize.coins, 50);
+  assert.deepEqual({...prize.bonus}, {magnet:3, volley:5});
+  assert.deepEqual(m.load().powers, {magnet:3, volley:5});
+});

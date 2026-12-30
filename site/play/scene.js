@@ -17,7 +17,7 @@ addEventListener('resize', resize);
 async function loadArt() {
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes), 'pack', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes), 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=64';
       await img.decode();
@@ -146,9 +146,10 @@ function line(x, y, u, v, c, width) {
   ctx.strokeStyle = c;
   ctx.stroke();
 }
-// All gait atlases are 8 × 8 (64 stabilized, arc-length-timed sequential frames per stride cycle).
+// The officer uses a compact 4 × 2 sheet. Other characters use 8 × 8.
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
+  cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
   fat: { sheet: 'heavy', columns: 8, order: frames64 },
   hero: { sheet: 'hero', columns: 8, order: frames64 },
   walker: { sheet: 'walker', columns: 8, order: frames64 },
@@ -171,7 +172,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.fat ? 0.5 : 0.548),
+    -width * (gait === gaits.fat || gait === gaits.cop ? 0.5 : 0.548),
     -h,
     width,
     h,
@@ -405,7 +406,7 @@ function world(g) {
       ctx.fillText('★', 0, 0);
     } else {
       const h = unit * d * (th.fat ? 1.5 : 1.19);
-      drawEnemy(th, g.t, h, th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery);
+      drawEnemy(th, g.t + g.extraStride, h, th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery);
     }
     ctx.restore();
   }
@@ -489,16 +490,55 @@ function world(g) {
     ctx.strokeStyle = rain ? '#c1d9e444' : '#ffc58155';
     ctx.lineWidth = 1;
     ctx.stroke();
-    return;
+  } else {
+    ctx.fillStyle = '#fff6';
+    ctx.fill();
   }
-  ctx.fillStyle = '#fff6';
-  ctx.fill();
+  if (g.state === 'run' && g.t >= g.whistleAt - 0.32 && g.t < g.whistleAt + 5) drawSignal(g);
 }
-// Скример показывает того, кто убил: бабку, гопника, гиганта или обычного зомби
+function drawSignal(g) {
+  const age = g.t - g.whistleAt;
+  const size = Math.min(W * 0.35, H * 0.19);
+  ctx.save();
+  if (age < 1.05) {
+    const frame = Math.min(5, Math.floor(Math.max(0, age + 0.32) * 10));
+    const cell = art.signal.width / 3;
+    ctx.globalAlpha = cl((1.05 - age) * 4);
+    const x = -size * (0.04 + cl(-age * 3) * 0.62);
+    const y = H * 0.29 - size;
+    ctx.drawImage(art.signal, frame % 3 * cell + 2, Math.floor(frame / 3) * cell + 2,
+      cell - 4, cell - 4, x, y, size, size);
+    if (age >= 0 && age < 0.7) {
+      ctx.strokeStyle = '#ffdb84';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const r = size * (0.08 + i * 0.07 + (age % 0.22) * 0.25);
+        ctx.beginPath();
+        ctx.arc(x + size * 0.69, y + size * 0.55, r, -0.65, 0.65);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#310508e6';
+  ctx.fillRect(W * 0.33, H * 0.205, W * 0.62, 34);
+  ctx.fillStyle = '#ff4838';
+  ctx.fillRect(W * 0.33, H * 0.205 + 32, W * 0.62 * cl(1 - age / 5), 3);
+  ctx.fillStyle = '#ffedca';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold ' + Math.min(W * 0.041, 20) + 'px sans-serif';
+  ctx.fillText(age < 0 ? 'ЛЕГАВЫЙ' : 'ЗОМБИ ×2  ·  ' + Math.ceil(g.boostLeft) + ' с', W * 0.64, H * 0.205 + 22);
+  ctx.restore();
+}
 function scream(t, w, h, killer) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
+  if (killer === 'cop') {
+    const cell = art.signal.width / 3, size = w * (1.65 + t);
+    ctx.drawImage(art.signal, 2, 2, cell - 4, cell - 4, (w - size) / 2 + shake, 0, size, size);
+    return;
+  }
   if (killer === 'pack') {
     const size = w * (1.2 + t);
     ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);

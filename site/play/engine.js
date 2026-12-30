@@ -187,6 +187,10 @@ class Game {
       next: 34,
       delivery: null,
       grannyCount: 0,
+      copAt: 165,
+      whistleAt: Infinity,
+      boostLeft: 0,
+      extraStride: 0,
       courierAt: 90 + Math.random() * 45,
       ammo: weapon.mag,
       reload: 0,
@@ -235,6 +239,11 @@ class Game {
       return;
     }
     const lv = this.lv;
+    // Use game time, so pauses freeze both the signal and the five-second sprint.
+    const since = this.t - this.whistleAt;
+    const boosted = Math.max(0, Math.min(5, since) - Math.max(0, since - dt));
+    this.boostLeft = since >= 0 ? Math.max(0, 5 - since) : 0;
+    this.extraStride += boosted;
     this.dist += lv.speed * dt;
     this.cd -= dt;
     if (this.reload > 0) {
@@ -269,15 +278,17 @@ class Game {
         continue;
       }
       th.hitT = Math.max(0, th.hitT - dt);
-      th.wz -= th.v * dt;
+      const previousZ = th.wz - this.dist + lv.speed * dt;
+      th.wz -= th.v * (dt + boosted);
+      const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
       if (th.type === 'courier' && !th.thrown && !this.delivery &&
-          z > PZ && z - PZ <= (lv.speed + th.v) * 1.32) {
+          z > PZ && z - PZ <= closingSpeed * 1.32) {
         this.delivery = { owner: th, target: laneX(this.lane), age: 0, launched: false };
         vib(35);
       }
       // Count down to the near edge of the hitbox, even on the fastest levels.
-      const switchAt = th.superBabka ? PZ + 0.5 + (lv.speed + th.v) * 0.48 : lv.speed * 2 + 8;
+      const switchAt = th.superBabka ? PZ + 0.5 + closingSpeed * 0.48 : lv.speed * 2 + 8;
       if (th.type === 'babka' && !th.switched && z < switchAt) {
         th.switched = true;
         const o = [];
@@ -301,9 +312,14 @@ class Game {
       }
       th.x += (th.tx - th.x) * Math.min(1, dt * (th.superBabka ? 12 : 3.5));
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
-      if (z > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
+      if (previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
         this.die(th.type);
         return;
+      }
+      // Crossing the entire collision window alive is the only way to signal.
+      if (th.type === 'cop' && !th.signalled && z <= PZ - 0.8) {
+        th.signalled = true;
+        this.whistleAt = this.t + 0.32;
       }
       if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9 + span)
         this.danger = Math.max(this.danger, 1 - (z - PZ) / (28 - PZ));
@@ -344,6 +360,15 @@ class Game {
     const levelNumber = lv.index + 1;
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
+      // Space the officers beyond the duration of a whistle and leave a wave behind them.
+      if (levelNumber >= 20 && z >= this.copAt && z < lv.length - 110) {
+        const lane = Math.floor(R() * 3);
+        this.things.push(this.zombie(z, lane, 'cop', 4.5, 4));
+        this.coinsAt(z, [lane]);
+        this.copAt = z + 260;
+        this.next += lv.gap + 9;
+        continue;
+      }
       // Give each courier a clear approach and room to dodge on either side.
       if (levelNumber >= 10 && z >= this.courierAt && z < lv.length - 36) {
         const lane = Math.floor(R() * 3);

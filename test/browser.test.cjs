@@ -293,3 +293,53 @@ test('Courier unlocks at level 10 and super granny at 15 in each route', () => {
     assert.equal(superGranny, area === 'alley' && index >= 14, area + ' granny ' + index);
   }
 });
+
+test('Officers start at level 20 and a dead officer cannot signal', () => {
+  const { run } = model();
+  run('function onEnd() {}');
+  for (const index of [18, 19, 29]) {
+    assert.equal(run(`(() => {
+      const g = new Game(LV[${index}]);
+      g.dist = g.lv.length;
+      g.spawn();
+      return g.things.some(t => t.type === 'cop');
+    })()`), index >= 19);
+  }
+  assert.equal(run(`
+    const g = new Game(LV[19],false,WEAP[4]);
+    g.next = 2000;
+    g.things = [g.zombie(9,1,'cop',4.5,4)];
+    g.shoot();
+    for(let i=0;i<80;i++) g.update(.01);
+    g.kills === 1 && g.whistleAt === Infinity && g.state === 'run';
+  `), true);
+});
+
+test('Passing a living officer doubles zombie movement for exactly five seconds', () => {
+  const { run } = model();
+  run(`
+    function onEnd() {}
+    const g = new Game(LV[19]), enemy = g.zombie(400,0,'runner',8,1);
+    g.next = 2000;
+    g.things = [g.zombie(4,0,'cop',4.5,4),enemy];
+    function tick(n) { while(n--) g.update(.01); }
+    tick(50);
+  `);
+  assert.ok(run('g.boostLeft > 4.8 && g.boostLeft < 5'));
+  run("const late = g.zombie(350,2,'walker',2,1); g.things.push(late); const pos = enemy.wz; tick(100)");
+  assert.ok(run('Math.abs(pos - enemy.wz - 16) < 1e-8 && Math.abs(350 - late.wz - 4) < 1e-8'));
+  run('tick(450)');
+  assert.ok(run('g.boostLeft === 0 && Math.abs(400 - enemy.wz - 8 * (6 + 5)) < 1e-8'));
+  assert.ok(run('Math.abs(g.dist - g.lv.speed * 6) < 1e-8'));
+});
+
+test('A boosted runner cannot skip the player at 20 fps', () => {
+  assert.equal(model().run(`
+    function onEnd() {}
+    const g = new Game(LV[29]);
+    g.whistleAt = 0;
+    g.things = [g.zombie(PZ + .6,1,'runner',10,1)];
+    g.update(.05);
+    g.killer;
+  `), 'runner');
+});

@@ -5,7 +5,7 @@ let scr = 'menu',
   ended = false,
   ready = false;
 const sounds = {};
-for (const name of ['shot', 'wind', 'coin', 'hit']) sounds[name] = new Audio('art/' + name + '.wav');
+for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle']) sounds[name] = new Audio('art/' + name + '.wav');
 sounds.wind.loop = true;
 sounds.wind.volume = 0.52;
 function sound(name) {
@@ -396,8 +396,10 @@ function loop(n) {
   last = n;
   if (scr === 'game' && game && !paused) {
     const a = game.lastShot,
-      b = game.coins;
+      b = game.coins,
+      before = game.t;
     game.update(dt);
+    if (game.state === 'run' && before < game.whistleAt && game.t >= game.whistleAt) sound('whistle');
     if (a !== game.lastShot) sound('shot');
     if (b !== game.coins) sound('coin');
     const g = game;

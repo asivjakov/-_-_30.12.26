@@ -56,8 +56,8 @@ function claim(t) {
 }
 // [charges, weight] per chest tier.
 const powerDrops = {
-  common: [[1,10],[2,1]],
-  rare: [[1,20],[2,7],[3,1]],
+  common: [[1,20],[2,5]],
+  rare: [[1,30],[2,10],[3,3]],
   epic: [[2,30],[3,20],[5,20],[10,10]],
   legendary: [[5,15],[10,30],[15,15],[25,5],[100,1]],
 };

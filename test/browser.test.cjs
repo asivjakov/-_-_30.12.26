@@ -428,15 +428,16 @@ test('Campaign introduces runners at 2, grannies at 3 and heavies at 5', () => {
   assert.equal(run("firstEnemy(routes.forest.levels[0])"), 'runner');
 });
 
-test('An ad follows every third loss, also across reloads', () => {
+test('Loss ads are off, but can follow every third loss across reloads', () => {
   const m = model();
-  assert.equal(m.run('Array.from({ length: 7 }, countLoss).map(Number).join("")'), '0010010');
+  assert.equal(m.run('Array.from({ length: 9 }, () => countLoss()).some(Boolean)'), false);
+  assert.equal(m.run('Array.from({ length: 7 }, () => countLoss(3)).map(Number).join("")'), '0010010');
   m.run('save()');
-  assert.equal(model(m.load()).run('[countLoss(), countLoss()].map(Number).join("")'), '01');
+  assert.equal(model(m.load()).run('[countLoss(3), countLoss(3)].map(Number).join("")'), '01');
 });
 test('Preview always contains powers and respects the cap even with a winning power card', () => {
   const {run}=model({chests:['rare']});
-  for (const [type,cap] of Object.entries({common:10,rare:20,epic:30,legendary:30})) {
+  for (const [type,cap] of Object.entries({common:20,rare:30,epic:30,legendary:30})) {
     const reel=run(`reelItems('${type}',lockedSkins('${type}'))`);
     assert.ok(reel.slice(2,5).some(item=>item.powers));
     assert.ok(reel.slice(2,5).some(item=>item.s));
@@ -462,15 +463,28 @@ test('Shield prevents body and projectile hits and cannot be stacked', () => {
   assert.equal(run("charges('shield')"),1);
   assert.equal(run("g.t=5;g.things=[g.zombie(g.dist+PZ,1,'walker',1,2)];g.update(.01);g.state"),'dead');
 });
-test('Slow lasts five seconds, halves whistle speed and leaves player speed unchanged', () => {
-  for (const whistle of [0, Infinity]) {
+test('Freeze stops movement and gait for five seconds even during a whistle', () => {
+  for (const whistle of [0, 2, Infinity]) {
     const {run}=model({powers:{slow:1}});
-    assert.ok(run(`
+    run(`
       const g=new Game(LV[0]), z=g.zombie(200,2,'runner',8,3);
-      g.things=[z];g.next=500;g.whistleAt=${whistle};
-      g.usePower('slow');for(let i=0;i<600;i++)g.update(.01);
-      Math.abs(z.wz - ${200-8*(whistle===0?6:3.5)}) < .001 && Math.abs(g.dist-6*g.lv.speed)<.001`));
+      z.tx=0; g.things=[z];g.next=500;g.whistleAt=${whistle};
+      g.usePower('slow');for(let i=0;i<39;i++)g.update(.125);
+    `);
+    assert.ok(run('z.wz===200 && z.x===1.8 && g.t+g.extraStride===0'));
+    run('g.update(.25)');
+    assert.equal(run('z.wz'), whistle === 2 ? 198 : 199);
+    assert.ok(run('z.x<1.8 && Math.abs(g.dist-5.125*g.lv.speed)<.001'));
   }
+});
+test('Freeze interrupts aiming and prevents throws, lane switches and new whistles', () => {
+  const {run}=model({powers:{slow:1}});
+  run(`const g=new Game(LV[0]); g.next=500;
+    const c=g.zombie(PZ+2,0,'courier',2,2), b=g.zombie(PZ+5,2,'babka',2,1);
+    g.things=[c,b,g.zombie(PZ-1,0,'cop',1,1)];
+    g.delivery={owner:c,launched:false,age:0,...throws.courier};
+    g.usePower('slow'); g.update(.01)`);
+  assert.ok(run('!g.delivery && !b.switched && !c.thrown && g.whistleAt===Infinity'));
 });
 test('Volley clears only the forward lane and magnet collects across all lanes', () => {
   const {run}=model({powers:{magnet:1,volley:1}});
@@ -507,15 +521,15 @@ test('A power prize has up to three distinct abilities, persists and excludes ot
 test('Charge tables keep the approved values for every tier', () => {
   const {run}=model();
   assert.deepEqual(JSON.parse(run('JSON.stringify(powerDrops)')),{
-    common:[[1,10],[2,1]],
-    rare:[[1,20],[2,7],[3,1]],
+    common:[[1,20],[2,5]],
+    rare:[[1,30],[2,10],[3,3]],
     epic:[[2,30],[3,20],[5,20],[10,10]],
     legendary:[[5,15],[10,30],[15,15],[25,5],[100,1]],
   });
 });
 
-test('Exactly 10/20/30/30 of 100 rolls grant powers, unaffected by skin ownership', () => {
-  for (const [type,skin,power] of [['common',10,10],['rare',7,20],['epic',5,30],['legendary',10,30]]) {
+test('Exactly 20/30/30/30 of 100 rolls grant powers, unaffected by skin ownership', () => {
+  for (const [type,skin,power] of [['common',10,20],['rare',7,30],['epic',5,30],['legendary',10,30]]) {
     for (const allOwned of [false,true]) {
       const {run}=model();
       const counts={coins:0, skin:0, powers:0};

@@ -135,7 +135,8 @@ function upgradePrice(id, level) {
 }
 const magazineStep = { pistol: 2, sawn: 1, smg: 5, rifle: 5, flare: 1 };
 const upgradeTypes = ['mag', 'reload', 'cooldown'];
-// Обоймы: первая в оружии бесплатно на каждом уровне, каждая перезарядка тратит купленную
+// Обоймы: на уровне есть только купленные. Обойма списывается с первым выстрелом из неё,
+// поэтому после смерти или рестарта начатая не возвращается
 const magPrices = { pistol: 1, sawn: 2, smg: 2, rifle: 3, flare: 3 }; // монет за одну
 const magPacks = [10, 50];
 const magPackPrice = (id, count) => magPrices[id] * (count >= 50 ? count * 0.9 : count); // большая пачка дешевле
@@ -240,7 +241,8 @@ class Game {
       boostLeft: 0,
       extraStride: 0,
       courierAt: 90 + Math.random() * 45,
-      ammo: weapon.mag,
+      ammo: demo || magsOf(weapon.id) > 0 ? weapon.mag : 0,
+      fresh: true, // из заряженной обоймы ещё не стреляли
       reload: 0,
       cd: 0,
       lastShot: -9,
@@ -340,8 +342,7 @@ class Game {
         // A fresh magazine is ready even if the previous shot had a longer cooldown.
         this.cd = 0;
         this.ammo = this.weapon.mag;
-        SV.mags[this.weapon.id]--;
-        save();
+        this.fresh = true;
       }
     }
     if (this.trigger) this.shoot();
@@ -538,6 +539,11 @@ class Game {
     if (this.ammo <= 0) {
       this.startReload();
       return;
+    }
+    if (this.fresh) {
+      this.fresh = false;
+      SV.mags[w.id] = Math.max(0, magsOf(w.id) - 1);
+      save();
     }
     this.ammo--;
     this.cd = 1 / w.rate;

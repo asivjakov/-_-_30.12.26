@@ -106,7 +106,7 @@ const magsButton = (id) =>
     : [];
 function renderMags(own) {
   $('mags').innerHTML = `<svg class="mag" aria-hidden="true"><use href="#i-mag" /></svg>
- <div><b>Обоймы · ${magsOf(aw.id)} шт.</b><span>${own ? 'По ' + weaponStats(aw).mag + ' патр. Перезарядка тратит одну' : 'Сначала купи это оружие'}</span></div>
+ <div><b>Обоймы · ${magsOf(aw.id)} шт.</b><span>${own ? 'По ' + weaponStats(aw).mag + ' патр. Начатая обойма считается потраченной' : 'Сначала купи это оружие'}</span></div>
  ${magPacks
    .map((count) => {
      const price = magPackPrice(aw.id, count);
@@ -298,6 +298,22 @@ function activatePower(id) {
   sound(id === 'volley' ? 'shot' : 'coin');
 }
 powerBar.onclick = e => activatePower(e.target.closest('[data-power]')?.dataset.power);
+// Счётчик обойм рядом с патронами: столбик показывает остаток в обойме, при перезарядке пустая
+// выпадает и вставляется новая, число подпрыгивает при каждом списании
+let magShown = null;
+function renderMagbox(g) {
+  const box = $('magbox'),
+    n = magsOf(g.weapon.id),
+    left = g.ammo / g.weapon.mag;
+  $('clip-icon').style.setProperty('--left', g.reload > 0 ? 1 : left);
+  $('clip-icon').style.setProperty('--time', g.weapon.reload + 's');
+  $('clip-icon').classList.toggle('swap', g.reload > 0);
+  box.lastElementChild.textContent = '×' + n;
+  box.classList.toggle('low', n < 4);
+  if (magShown !== null && n < magShown)
+    box.lastElementChild.animate([{ transform: 'scale(1.7)', color: '#ff5a48' }, { transform: 'none' }], 350);
+  magShown = n;
+}
 function start(i) {
   const w = wById(SV.weapon);
   game = new Game(routes[area].levels[i], false, w);
@@ -306,12 +322,32 @@ function start(i) {
   ended = false;
   shownEnd = '';
   fireOn(false);
-  $('gunbox').hidden = false;
+  $('gunbox').hidden = $('magbox').hidden = false;
+  magShown = null;
   show('game');
   $('panel').hidden = true;
   $('lname').textContent = `${i + 1}. ${routes[area].levels[i].name}`;
   $('hint').hidden = i !== 0;
   requestAnimationFrame(() => gunCanvas($('gunc'), w, sById(skinOf(w.id))));
+  if (!magsOf(w.id)) {
+    renderMagbox(game);
+    $('ammo').textContent = 'ПУСТО';
+    $('ammo').className = 'dry';
+    paused = true;
+    wind();
+    panel('НЕТ ОБОЙМ', '#ff8a6a', [w.name + ' не заряжен', 'Можно бежать и уворачиваться, но стрелять нечем'], [
+      ...magsButton(w.id),
+      [
+        'Бежать без патронов',
+        () => {
+          paused = false;
+          $('panel').hidden = true;
+          wind();
+        },
+      ],
+      ['В меню', toMenu],
+    ]);
+  }
 }
 let adDue = false; // после этого проигрыша показать рекламу
 function onEnd() {
@@ -468,23 +504,17 @@ function loop(n) {
     else world(g, W, H);
     $('g-coins').textContent = g.coins;
     $('baru').style.width = (g.state === 'win' ? 1 : cl(g.dist / g.lv.length)) * 100 + '%';
-    const spare = magsOf(g.weapon.id),
-      dry = !g.ammo && !spare && g.reload <= 0;
-    $('ammo').children[0].textContent = dry
-      ? 'ПУСТО'
-      : g.reload > 0
-        ? g.reload.toFixed(1) + ' с'
-        : `${g.ammo} / ${g.weapon.mag}`;
-    $('ammo').children[1].textContent = 'обойм: ' + spare;
+    const dry = !g.ammo && !magsOf(g.weapon.id) && g.reload <= 0;
+    $('ammo').textContent = dry ? 'ПУСТО' : g.reload > 0 ? g.reload.toFixed(1) + ' с' : `${g.ammo} / ${g.weapon.mag}`;
     $('ammo').className = dry ? 'dry' : g.reload > 0 ? 'wait' : '';
-    $('ammo').children[1].className = spare < 4 ? 'low' : '';
+    renderMagbox(g);
     $('fire').classList.toggle('dry', dry);
     // По настоящим часам: если игра подтормаживает, надпись всё равно не задержится
     g.begAt ??= n;
     $('beg').hidden = !(g.state === 'run' && n - g.begAt < 1400);
     if (g.t > 4) $('hint').hidden = true;
     const run = g.state === 'run';
-    $('fire').hidden = $('gunbox').hidden = !run;
+    $('fire').hidden = $('gunbox').hidden = $('magbox').hidden = !run;
     const key = g.state + (g.state === 'dead' ? g.endT >= 0.8 : g.endT > 0.5);
     if (key !== shownEnd) {
       shownEnd = key;

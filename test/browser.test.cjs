@@ -314,6 +314,7 @@ test('Officers start at level 20 and a dead officer cannot signal', () => {
     })()`), index >= 19);
   }
   assert.equal(run(`
+    SV.mags.flare = 5;
     const g = new Game(LV[19],false,WEAP[4]);
     g.next = 2000;
     g.things = [g.zombie(9,1,'cop',4.5,4)];
@@ -599,19 +600,23 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   }
 });
 
-test('Reloads spend bought magazines and the gun runs dry without them', () => {
-  const m = model({ coins: 100, weapons: ['pistol', 'rifle'], mags: { pistol: 1 } });
-  m.run('function onEnd(){} g=new Game(LV[0]);g.next=Infinity;');
-  const empty = 'for(let i=0;i<4;i++){g.cd=0;g.shoot()}';
-  assert.equal(m.run(empty + 'g.ammo'), 0);
+test('A magazine is spent by its first shot, so dying does not refund it', () => {
+  const m = model({ coins: 100, weapons: ['pistol', 'rifle'], mags: { pistol: 2 } });
+  m.run('function onEnd(){} var g=new Game(LV[0]);g.next=Infinity;');
+  assert.equal(m.load().mags.pistol, 2);
+  // один выстрел, смерть и рестарт
+  m.run("g.shoot();g.state='dead';g=new Game(LV[0]);g.next=Infinity");
   assert.equal(m.load().mags.pistol, 1);
-  assert.equal(m.run('g.reload>0'), true);
-  assert.equal(m.run('g.update(g.reload+.001);g.ammo'), 4);
+  assert.equal(m.run('g.ammo'), 4);
+  // последняя обойма: списывается один раз, перезаряжать нечем
+  m.run('for(let i=0;i<4;i++){g.cd=0;g.shoot()}g.update(5);g.cd=0;g.shoot()');
+  assert.equal(m.run('[g.ammo,g.reload].join()'), '0,0');
   assert.equal(m.load().mags.pistol, 0);
-  assert.equal(m.run(empty + 'g.update(5);g.cd=0;g.shoot();[g.ammo,g.reload].join()'), '0,0');
-  assert.equal(m.load().mags.pistol, 0);
-  // следующий уровень начинается с заряженным оружием
-  assert.equal(m.run('new Game(LV[0]).ammo'), 4);
+  assert.equal(m.run('new Game(LV[0]).ammo'), 0);
+  // перезарядка сама обойму не тратит, тратит первый выстрел из новой
+  m.run("var r=new Game(LV[0],false,wById('rifle'));r.next=Infinity;for(let i=0;i<5;i++){r.cd=0;r.shoot()}r.update(r.reload+.001)");
+  assert.equal(m.run('[r.ammo,SV.mags.rifle].join()'), '5,19');
+  m.run('r.shoot();SV.mags.rifle=20;SV.mags.pistol=0;save()');
   assert.equal(m.load().mags.rifle, 20);
   assert.equal(m.run("buyMags('rifle',10)"), true);
   assert.equal(m.run("buyMags('pistol',50)"), true);

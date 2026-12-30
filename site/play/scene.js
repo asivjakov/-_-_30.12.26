@@ -19,9 +19,9 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'fence', 'soil', 'roadside', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'soil', 'roadside', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) || name === 'fence' ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (name === 'winterProps' ? 86 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -54,7 +54,7 @@ uniform vec2 size;
 uniform float travel, horizon;
 uniform float lane;
 uniform float bob;
-uniform sampler2D alley, fence, ice, soil;
+uniform sampler2D alley, ice, soil;
 
 // Project the snow and both walls onto a repeating stretch of alley.
 // Distance along the road is reciprocal to projected height below the horizon.
@@ -78,32 +78,24 @@ void main() {
         return;
     }
     if (horizon < 0.) {
-        // A fixed photographic skyline behind three moving planes.
-        // No camera offsets or travel are applied to the distant landmarks.
+        // Open Siberian winter skyline behind a snowy road and moonlit snowbanks.
         vec3 sky=texture2D(alley,vec2(uv.x,min(.94,uv.y*2.08))).rgb;
-        float side=sign(p.x);
-        float eye=.18*lane;
-        float wall=abs(p.x)/(2.55-side*eye);
-        float depth=max(.001,max(wall,p.y));
-        float z=1./depth;
-        float along=z+travel;
-        float panel=fract(along/4.2 + side*.16);
-        float height=(p.y*z+.80)/1.80;
-        vec3 concrete=texture2D(fence,vec2(panel,height)).rgb;
-        float lamp=pow(max(0.,cos(along*.37+side*1.6)),7.);
-        concrete*=vec3(.39,.47,.55)+lamp*vec3(.58,.04,.015);
-        float across=(p.x*z+eye)/5.1+.5;
-        float snowUV=abs(mod(along/5.1,2.)-1.);
-        vec3 ground=texture2D(ice,vec2(across,snowUV)).rgb;
-        float shoulder=smoothstep(.33,.51,abs(across-.5));
-        ground*=vec3(.46,.51,.56)*(1.-.44*shoulder);
-        ground+=lamp*shoulder*vec3(.13,.01,.0);
-        float seam=smoothstep(.95,1.04,p.y/max(.001,wall));
-        vec3 corridor=mix(concrete,ground,seam);
-        float mist=1.-smoothstep(.007,.088,depth);
-        corridor=mix(corridor,vec3(.32,.405,.46),mist*.88);
-        float mask=smoothstep(-.004,.003,height)*smoothstep(.001,.012,depth);
-        gl_FragColor=vec4(mix(sky,corridor,mask),1.);
+        float d=max(.001,(uv.y-.44-bob)/.37);
+        float x=((uv.x-.5+.025*lane)/d+.05*lane)*1.8/.31;
+        float z=6./d;
+        vec2 snowUV=vec2(x/6.6+.5,(z+travel)/6.6);
+        vec3 snow=texture2D(ice,snowUV).rgb;
+        float verge=smoothstep(2.4,3.55,abs(x));
+        float outer=smoothstep(5.4,12.5,abs(x));
+        float rut=exp(-pow((abs(x)-.55)*3.2,2.))+exp(-pow((abs(x)-1.35)*3.2,2.));
+        float drift=.06*sin((z+travel)*.38+sign(x)*1.7)*verge;
+        vec3 roadTint=mix(vec3(.45,.53,.62),vec3(.31,.38,.47),smoothstep(.08,1.5,d));
+        vec3 bankTint=mix(vec3(.59,.70,.81),vec3(.42,.52,.63),smoothstep(.08,1.5,d));
+        snow*=mix(roadTint*(1.-.12*rut),bankTint+drift,verge);
+        snow*=1.-.38*outer;
+        float mist=1.-smoothstep(.02,.20,d);
+        snow=mix(snow,vec3(.32,.43,.52),mist*.52);
+        gl_FragColor=vec4(mix(sky,snow,smoothstep(.018,.15,d)),1.);
         return;
     }
     if (horizon > 0.) {
@@ -184,9 +176,9 @@ void main() {
     gl.texParameteri(target, edge, gl.MIRRORED_REPEAT);
   gl.uniform1i(gl.getUniformLocation(program, 'soil'), 3);
   bindImage(2, art.ice);
+  for (const edge of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(target, edge, gl.MIRRORED_REPEAT);
   gl.uniform1i(gl.getUniformLocation(program, 'ice'), 2);
-  bindImage(1, art.fence);
-  gl.uniform1i(gl.getUniformLocation(program, 'fence'), 1);
   bindImage(0, art.alley);
   const [size, travel, lane, bob] = ['size', 'travel', 'lane', 'bob'].map((n) =>
     gl.getUniformLocation(program, n),
@@ -469,50 +461,111 @@ function muzzleFlash(g, mx, my, unit) {
 const drawOrder = [];
 const farFirst = (a, b) => b.wz - a.wz;
 
-// Same three planes for devices without WebGL. Sample narrow strips in
-// perspective, keeping the skyline outside the scrolling texture loop.
-function drawWinterFallback(level, travel, lane, bob) {
-  const x = W * (.5 - .025 * lane / .91), y = H * (.44 + bob / .97);
-  const eye = .18 * lane;
-  const { ice, fence } = art;
+// Canvas 2D fallback for devices without WebGL: open snowy road below the winter skyline.
+function drawWinterFallback(level, distance, lane, bob) {
   ctx.save();
   ctx.drawImage(art[winterSkies[level]], 0, 0, W, H / 2.08);
-  const step = Math.max(2, Math.round(H / 260));
-  ctx.fillStyle = '#273748';
-  ctx.fillRect(0, y, W, H - y);
-  ctx.globalAlpha = .45;
-  for (let row = 1; y + row < H; row += step) {
-    const d = row * .97 / H;
-    const v = Math.abs(((1 / d + travel) / 5.1) % 2 - 1);
-    ctx.drawImage(ice, 0, v * (ice.height - 3), ice.width, 3,
-      x - W * d * (2.55 + eye) / .91, y + row, 5.1 * W * d / .91, step + .5);
+  const horizon = H * (.44 + bob);
+  const step = Math.max(2, Math.round(H / 300));
+  ctx.fillStyle = '#253545';
+  ctx.fillRect(0, horizon, W, H - horizon);
+  for (let y = horizon + .012 * H; y < H; y += step) {
+    const d = (y - horizon) / (.37 * H);
+    const span = W * .31 * 3.7 * d;
+    const center = W * (.5 - .025 * lane - .05 * lane * d);
+    const v = Math.abs(((6 / d + distance) / 6.6) % 2 - 1);
+    ctx.globalAlpha = cl((d - .03) * 5) * .68;
+    for (let x = center - span / 2 - Math.ceil(center / span) * span; x < W; x += span)
+      ctx.drawImage(art.ice, 0, v * (art.ice.height - 3), art.ice.width, 3, x, y, span + 1, step + 1);
   }
   ctx.globalAlpha = 1;
-  for (const side of [-1, 1]) {
-    const scale = .91 / (W * (2.55 - side * eye));
-    const end = side < 0 ? x : W - x;
-    for (let col = 1; col < end; col += 2) {
-      const wall = col * scale;
-      const u = ((1 / wall + travel) / 4.2 + side * .16) % 1;
-      const h = wall * H / .97;
-      ctx.drawImage(fence, u * (fence.width - 4), 0, 4, fence.height,
-        x + side * col - 1, y - .8 * h, 2.5, 1.8 * h);
-    }
-    const edge = x + side * end;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(edge, y - .8 * end * scale * H / .97);
-    ctx.lineTo(edge, y + end * scale * H / .97);
-    ctx.fillStyle = '#07152389';
-    ctx.fill();
-  }
-  // Soften the compressed texture strips at the vanishing point.
-  const mist = ctx.createRadialGradient(x, y, 0, x, y, H * .18);
-  mist.addColorStop(0, '#647987');
-  mist.addColorStop(.33, '#45596be0');
-  mist.addColorStop(1, '#34485800');
+  const mist = ctx.createLinearGradient(0, horizon - H * .04, 0, horizon + H * .14);
+  mist.addColorStop(0, '#5a789000');
+  mist.addColorStop(.38, '#5a7890aa');
+  mist.addColorStop(1, '#25354500');
   ctx.fillStyle = mist;
-  ctx.fillRect(0, y - H * .18, W, H * .36);
+  ctx.fillRect(0, horizon - H * .04, W, H * .18);
+  ctx.restore();
+}
+
+// Winter roadside atlas rectangles in source pixels, followed by width in world units.
+// Spruce, silver birch, utility pole, bus stop, snowed-in Lada, log cabin, pine bush, snowdrift, picket fence + sign.
+const winterProps = [
+  [57, 4, 227, 333, 5.2], [405, 4, 213, 333, 4.6], [780, 4, 144, 333, 2.5],
+  [4, 395, 333, 232, 4.4], [345, 427, 333, 169, 4.0], [686, 383, 333, 256, 5.0],
+  [4, 719, 333, 267, 2.2], [345, 776, 333, 152, 3.6], [686, 719, 333, 267, 2.8],
+];
+const winterLandmarks = [
+  [2, 0, 8, 2, 1, 6, 2, 0], // Сугробы: столбы, ели, берёзы, знак
+  [5, 2, 3, 1, 4, 8, 5, 2], // Старые избы: избы, остановка, Жигули, берёзы
+  [2, 3, 4, 2, 0, 8, 2, 4], // За котельной: столбы, остановка, Жигули, ели
+  [0, 1, 8, 0, 5, 1, 0, 2], // Белая мгла: густой хвойный лес, избы, знак
+  [2, 0, 5, 2, 3, 1, 0, 8], // Последний свет: столбы, ели, избы, остановка
+];
+function drawWinterProp(id, x, y, d, flip, scale = 1) {
+  const [sx, sy, sw, sh, width] = winterProps[id];
+  const w = W * (.31 / 1.8) * width * scale * d;
+  const h = (w * sh) / sw;
+  if (x + w / 2 < -20 || x - w / 2 > W + 20) return;
+  if (id !== 7) disc(x, y, w * .36, Math.max(1.5, w * .034), '#07142248');
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(art.winterProps, sx, sy, sw, sh, -w / 2, -h * .96, w, h);
+  ctx.restore();
+}
+function drawWinter(g, xAt, yAt) {
+  const level = g.lv.index;
+  ctx.save();
+  const step = 2.7;
+  const first = Math.floor(g.dist / step);
+  for (let i = first + 35; i >= first; i--) {
+    const zBase = i * step + 1.2 - g.dist;
+    if (zBase < 1.8 || zBase > 98) continue;
+    // Outer winter forest wall framing the snowy road with rich 3D parallax.
+    for (const side of [-1, 1]) {
+      const seed = (i * 53 + level * 19 + (side > 0 ? 7 : 29)) % 97;
+      const z = zBase + (seed % 11) * .12;
+      if (z < 2 || z > 98) continue;
+      const d = 6 / z;
+      const treeId = level === 1 && seed % 7 === 0 ? 5 : seed % 3 === 0 ? 1 : 0;
+      const scale = .92 + (seed % 9) * .045;
+      const offset = 5.8 + (seed % 17) * .18;
+      const x = xAt(side * offset, d), y = yAt(d);
+      ctx.globalAlpha = cl((98 - z) / 54);
+      drawWinterProp(treeId, x, y, d, (seed & 1) === 1, scale);
+    }
+    // Near roadside shoulders: sculpted snowdrifts, frosted bushes, poles and landmarks.
+    for (const side of [-1, 1]) {
+      const n = i + (side > 0 ? 0 : 1);
+      const seed = (n * 41 + level * 23 + (side > 0 ? 3 : 17)) % 101;
+      const z = zBase + (seed % 7) * .14;
+      if (z < 2 || z > 94) continue;
+      const d = 6 / z;
+      const major = n % 3 === 0;
+      const id = major
+        ? winterLandmarks[level][Math.floor(n / 3 + (side < 0 ? 5 : 1)) % 8]
+        : seed % 5 < 3 ? 7 : 6;
+      const [, , , , width] = winterProps[id];
+      const offset = id === 7
+        ? 3.7 + (seed % 7) * .14
+        : id === 2
+          ? 3.25
+          : 3.3 + width * .45 + (seed % 9) * .07;
+      const x = xAt(side * offset, d), y = yAt(d);
+      // Orient poles & shelters inward toward the road; vary trees/drifts naturally.
+      const flip = id === 2 || id === 3 || id === 4 ? side > 0 : (seed & 1) === 1;
+      ctx.globalAlpha = cl((94 - z) / 48);
+      drawWinterProp(id, x, y, d, flip, id === 7 ? .95 + (seed % 5) * .07 : 1);
+    }
+  }
+  ctx.globalAlpha = 1;
+  const haze = ctx.createLinearGradient(0, H * .34, 0, H * .56);
+  haze.addColorStop(0, '#8fb8d600');
+  haze.addColorStop(.45, level === 3 ? '#b5d6eb58' : '#8fb8d628');
+  haze.addColorStop(1, '#58768f00');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, H * .34, W, H * .22);
   ctx.restore();
 }
 
@@ -609,7 +662,7 @@ function world(g) {
     lane = g.px / 1.8;
   ctx.clearRect(0, 0, W, H);
   const location = g.lv.area || 'alley';
-  const travel = location === 'sand' ? g.dist : g.dist * .38;
+  const travel = location === 'sand' || location === 'snow' ? g.dist : g.dist * .38;
   if (drawYard) drawYard(travel, lane, bob, location, g.lv.index);
   else if (location !== 'alley') drawRouteFallback(location, travel, lane, bob, g.lv.index);
   else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
@@ -617,15 +670,18 @@ function world(g) {
   const xAt = (x, d) => W * (0.5 - 0.025 * lane + ((x / 1.8) * 0.31 - lane * 0.05) * d);
   const yAt = (d) => H * (0.44 + bob + 0.37 * d);
   const unit = Math.min(W * 0.46, H * 0.218);
-  if (location === 'snow' && g.lv.index === 0) {
-    // Bridge the fixed gap in the skyline and the moving vanishing point.
-    const x = xAt(0, 0), y = yAt(0), radius = W * .15;
-    const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    glow.addColorStop(0, '#e1f6ffff');
-    glow.addColorStop(.32, '#b8daed99');
-    glow.addColorStop(1, '#91bad600');
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  if (location === 'snow') {
+    if (g.lv.index === 0) {
+      // Bridge the fixed gap in the skyline and the moving vanishing point.
+      const x = xAt(0, 0), y = yAt(0), radius = W * .15;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      glow.addColorStop(0, '#e1f6ffff');
+      glow.addColorStop(.32, '#b8daed99');
+      glow.addColorStop(1, '#91bad600');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+    drawWinter(g, xAt, yAt);
   }
   if (location === 'sand') drawSteppe(g, xAt, yAt);
   for (const x of [-0.9, 0.9]) {

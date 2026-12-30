@@ -209,3 +209,17 @@ test('Every level is a little harder than the previous one and matches the app',
   const web = m.run('JSON.stringify(LV.map(l=>[l.name,l.length,l.speed,l.gap,l.two,l.runner,l.babka,l.dark]))');
   assert.deepEqual(app, JSON.parse(web));
 });
+
+test('Side routes keep independent progress and leave the campaign intact', () => {
+  const { run, load } = model({ unlocked: 7, best: { 0: 12 } });
+  for (const id of ['snow', 'sand', 'forest']) {
+    assert.equal(run(`routes.${id}.levels.length`), 5);
+    assert.equal(run(`progress('${id}').unlocked`), 1);
+    assert.ok(run(`routes.${id}.levels.every((l,i) => l.area === '${id}' && l.index === i &&
+      new Game(l,false,WEAP[0]).lv === l)`));
+    run(`progress('${id}').unlocked = 2; save()`);
+  }
+  assert.equal(load().unlocked, 7);
+  assert.deepEqual(load().best, { 0: 12 });
+  assert.equal(model(load()).run("progress('forest').unlocked"), 2);
+});

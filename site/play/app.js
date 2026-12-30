@@ -38,7 +38,7 @@ function show(s) {
   $('stage').classList.toggle('running', s === 'game');
   wind();
   if (s === 'menu' || s === 'levels') renderMenu();
-  if (s === 'levels') $('lv').children[Math.min(SV.unlocked, LV.length) - 1].scrollIntoView({ block: 'center' });
+  if (s === 'levels') $('levels').scrollTop = 0;
   if (s === 'menu' && dailyCheck()) return;
   if (s === 'armory') renderArm();
   if (s === 'loot') {
@@ -46,23 +46,36 @@ function show(s) {
     renderLoot();
   }
 }
+let area = 'alley';
+$('routes').onclick = (event) => {
+  const button = event.target.closest('[data-area]');
+  if (!button) return;
+  area = button.dataset.area;
+  renderMenu();
+  $('levels').scrollTop = 0;
+};
 function renderMenu() {
-  const n = Math.min(SV.unlocked, LV.length);
+  const { levels } = routes[area];
+  const { best, unlocked } = progress(area);
+  $('routes').innerHTML = Object.entries(routes).map(([id, route]) =>
+    `<button data-area="${id}" aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp)">${route.title}<small>${Object.keys(progress(id).best).length} / ${route.levels.length}</small></button>`
+  ).join('');
+  const n = Math.min(unlocked, levels.length);
   $('number').textContent =
-    SV.unlocked > LV.length ? 'Все уровни пройдены' : 'Уровень ' + String(n).padStart(2, '0') + ' / ' + LV.length;
-  $('place').textContent = LV[n - 1].name;
+    unlocked > levels.length ? 'Все уровни пройдены' : routes[area].title + ' · ' + String(n).padStart(2, '0') + ' / ' + levels.length;
+  $('place').textContent = levels[n - 1].name;
   $('m-coins').textContent = $('l-coins').textContent = SV.coins;
   $('stash').classList.toggle('new', SV.chests.length > 0 || day() > SV.claim);
   $('waves').setAttribute('d', SV.sound ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m-6 0 6-6');
   $('sound').setAttribute('aria-pressed', String(SV.sound));
   $('run').disabled = !ready;
   if (ready) $('run').textContent = '▶  БЕЖАТЬ';
-  $('lv').innerHTML = LV.map((l, i) => {
-    const done = SV.best[i] != null;
-    return `<button data-i="${i}" ${ready && i < SV.unlocked ? '' : 'disabled'} class="${done ? 'done' : ''}"><b>${String(i + 1).padStart(2, '0')}</b>${l.name}${done ? `<small>★ ${SV.best[i]}</small>` : ''}</button>`;
+  $('lv').innerHTML = levels.map((l, i) => {
+    const done = best[i] != null;
+    return `<button data-i="${i}" ${ready && i < unlocked ? '' : 'disabled'} class="${done ? 'done' : ''}"><b>${String(i + 1).padStart(2, '0')}</b>${l.name}${done ? `<small>★ ${best[i]}</small>` : ''}</button>`;
   }).join('');
 }
-$('run').onclick = () => start(Math.min(SV.unlocked, LV.length) - 1);
+$('run').onclick = () => start(Math.min(progress(area).unlocked, routes[area].levels.length) - 1);
 $('sound').onclick = () => {
   SV.sound = !SV.sound;
   save();
@@ -235,7 +248,7 @@ $('sbuy').onclick = () => {
 
 function start(i) {
   const w = wById(SV.weapon);
-  game = new Game(LV[i], false, w);
+  game = new Game(routes[area].levels[i], false, w);
   paused = false;
   ended = false;
   shownEnd = '';
@@ -243,7 +256,7 @@ function start(i) {
   $('gunbox').hidden = false;
   show('game');
   $('panel').hidden = true;
-  $('lname').textContent = `${i + 1}. ${LV[i].name}`;
+  $('lname').textContent = `${i + 1}. ${routes[area].levels[i].name}`;
   $('hint').hidden = i !== 0;
   requestAnimationFrame(() => gunCanvas($('gunc'), w, sById(skinOf(w.id))));
 }
@@ -254,10 +267,11 @@ function onEnd() {
   SV.coins += g.coins;
   if (g.state === 'win') {
     const i = g.lv.index;
-    SV.unlocked = Math.max(SV.unlocked, i + 2);
-    const first = SV.best[i] == null;
-    if (first || g.coins > SV.best[i]) SV.best[i] = g.coins;
-    SV.chests.push(rollChest(i, first));
+    const record = progress(g.lv.area);
+    record.unlocked = Math.max(record.unlocked, i + 2);
+    const first = record.best[i] == null;
+    if (first || g.coins > record.best[i]) record.best[i] = g.coins;
+    SV.chests.push(rollChest(g.lv.area ? LV.length : i, first));
   } else {
     vib([60, 40, 120]);
     sound('hit');
@@ -415,7 +429,7 @@ function loop(n) {
           ],
         );
       if (g.state === 'win' && g.endT > 0.5) {
-        const title = i === LV.length - 1 ? 'ТЫ ДОМА' : 'ВЫБРАЛСЯ';
+        const title = i === routes[area].levels.length - 1 ? (g.lv.area ? 'МАРШРУТ ПРОЙДЕН' : 'ТЫ ДОМА') : 'ВЫБРАЛСЯ';
         // Сначала сундук за уровень, меню только после «Открыть» и «Дальше»
         rewardFlow(title, `Убито зомби: ${g.kills} · монет: ${g.coins}`, () => {
           show('game');
@@ -424,7 +438,7 @@ function loop(n) {
             '#ffd98a',
             [`Убито зомби: ${g.kills}`, `Монет за уровень: ${g.coins}`],
             [
-              ...(i < LV.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
+              ...(i < routes[area].levels.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
               ['Заново', () => start(i)],
               ['В меню', toMenu],
             ],

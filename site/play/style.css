@@ -1196,3 +1196,23 @@ hr {
   padding-bottom: 10px;
   background: linear-gradient(#080e11 80%, transparent);
 }
+
+#routes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+#routes button {
+  background-size: cover;
+  background-position: center 43%;
+  border: 1px solid #495156;
+  border-radius: 7px;
+  padding: 11px 8px;
+  text-align: left;
+  font-size: clamp(12px, 3.6vw, 16px);
+  color: #eee;
+  text-shadow: 0 1px 3px black;
+}
+#routes small { display: block; color: #ced1ce; margin-top: 6px; }
+#routes [aria-pressed=true] { border-color: #ff5846; box-shadow: inset 3px 0 #c52a20; }

@@ -17,7 +17,7 @@ addEventListener('resize', resize);
 async function loadArt() {
   await Promise.all([
     loadGuns(),
-    ...['alley', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes), 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=64';
       await img.decode();
@@ -48,7 +48,7 @@ function initYard() {
     `
 precision highp float;
 uniform vec2 size;
-uniform float travel;
+uniform float travel, horizon;
 uniform float lane;
 uniform float bob;
 uniform sampler2D alley;
@@ -62,6 +62,16 @@ void main() {
     vec2 uv=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)/size;
     vec2 center=vec2(0.5,0.44);
     vec2 p=(uv-center)*vec2(.91,.97)+vec2(.025*lane,-bob);
+    if (horizon > 0.) {
+        vec2 origin=vec2(.5,horizon);
+        vec3 landscape=texture2D(alley,origin+p*.92).rgb;
+        float z=1./max(.001,p.y);
+        float roadY=tile(z,2.1,2.7);
+        vec2 sampleUV=origin+vec2((p.x*z+.06*lane)*.82,1.)*roadY;
+        float blend=smoothstep(.018,.15,p.y)*(1.-smoothstep(.32,.49,abs(sampleUV.x-.5)));
+        gl_FragColor=vec4(mix(landscape,texture2D(alley,sampleUV).rgb,blend),1.);
+        return;
+    }
     vec3 sky=texture2D(alley,center+p).rgb;
     float eye=.18*lane;
     float side=sign(p.x);
@@ -101,7 +111,14 @@ void main() {
   const [size, travel, lane, bob] = ['size', 'travel', 'lane', 'bob'].map((n) =>
     gl.getUniformLocation(program, n),
   );
-  return (z, x, y) => {
+  const horizon = gl.getUniformLocation(program, 'horizon');
+  let current = 'alley';
+  return (z, x, y, location) => {
+    if (current !== location) {
+      gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[location]);
+      gl.uniform1f(horizon, location === 'alley' ? 0 : location === 'sand' ? 0.47 : 0.415);
+      current = location;
+    }
     gl.viewport(0, 0, yard.width, yard.height);
     gl.uniform2f(size, yard.width, yard.height);
     gl.uniform1f(travel, z);
@@ -336,8 +353,9 @@ function world(g) {
     bob = Math.cos(stride * 2) * 0.0026,
     lane = g.px / 1.8;
   ctx.clearRect(0, 0, W, H);
-  if (drawYard) drawYard(g.dist * 0.38, lane, bob);
-  else ctx.drawImage(art.alley, -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
+  const location = g.lv.area || 'alley';
+  if (drawYard) drawYard(g.dist * 0.38, lane, bob, location);
+  else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
   const depth = (z) => 6 / (z - PZ + 6);
   const xAt = (x, d) => W * (0.5 - 0.025 * lane + ((x / 1.8) * 0.31 - lane * 0.05) * d);
   const yAt = (d) => H * (0.44 + bob + 0.37 * d);
@@ -419,13 +437,26 @@ function world(g) {
     ctx.fillRect(0, 0, W, H);
   }
   ctx.beginPath();
-  for (let i = 1; i <= 88; i++) {
+  const dust = location === 'sand', rain = location === 'forest';
+  const windSpeed = g.lv.area ? 0.07 + g.lv.index * 0.03 : 0.016;
+  for (let i = 1; i <= (g.lv.area ? 76 + 16 * g.lv.index : 88); i++) {
     const f = ((i % 7) + 2) / 9,
       r = f * 1.5;
-    const x = ((i * 0.618 + g.t * 0.016 + Math.sin(g.t + i) * 0.017) % 1) * W;
-    const y = ((i * 0.371 + g.t * 0.15 * f) % 1) * H;
+    const x = ((i * 0.618 + g.t * windSpeed + Math.sin(g.t + i) * 0.017) % 1) * W;
+    const y = ((i * 0.371 + g.t * (rain ? 1.3 : dust ? 0.024 : 0.15) * f) % 1) * H;
+    if (rain || dust) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rain ? 2 : 9) * f, y + (rain ? 18 : 1) * f);
+      continue;
+    }
     ctx.moveTo(x + r, y);
     ctx.arc(x, y, r, 0, tau);
+  }
+  if (rain || dust) {
+    ctx.strokeStyle = rain ? '#c1d9e444' : '#ffc58155';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    return;
   }
   ctx.fillStyle = '#fff6';
   ctx.fill();

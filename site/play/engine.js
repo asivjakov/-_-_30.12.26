@@ -392,3 +392,24 @@ class Game {
     if (this.ammo === 0) this.reload = w.reload;
   }
 }
+
+// Separate routes share the inventory, but never campaign unlocks or records.
+function route(id, title, names, lengths, offset) {
+  const levels = names.map((name, index) => {
+    const base = LV[index * 2 + offset];
+    return { ...base, index, name, area: id, length: lengths[index],
+      speed: base.speed + 0.3, dark: 0.35 + index * 0.12 };
+  });
+  return { title, levels };
+}
+const routes = {
+  alley: { title: 'Кампания', levels: LV },
+  snow: route('snow', 'Зимник', ['Сугробы','Старые избы','За котельной','Белая мгла','Последний свет'], [285,345,425,495,570], 0),
+  sand: route('sand', 'Пески Калмыкии', ['Остановка','Сухая балка','Под ЛЭП','Чёрные земли','Пыльная буря'], [310,380,445,515,605], 1),
+  forest: route('forest', 'Русский лес', ['Березняк','Гнилая колея','Дом лесника','Глухая чаща','Без вести'], [325,400,465,545,640], 2),
+};
+function progress(area) {
+  if (!area || area === 'alley') return SV;
+  SV.routes ??= {};
+  return SV.routes[area] ??= { unlocked: 1, best: {} };
+}

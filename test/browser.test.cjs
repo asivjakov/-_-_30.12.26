@@ -462,15 +462,28 @@ test('Shield prevents body and projectile hits and cannot be stacked', () => {
   assert.equal(run("charges('shield')"),1);
   assert.equal(run("g.t=5;g.things=[g.zombie(g.dist+PZ,1,'walker',1,2)];g.update(.01);g.state"),'dead');
 });
-test('Slow lasts five seconds, halves whistle speed and leaves player speed unchanged', () => {
-  for (const whistle of [0, Infinity]) {
+test('Freeze stops movement and gait for five seconds even during a whistle', () => {
+  for (const whistle of [0, 2, Infinity]) {
     const {run}=model({powers:{slow:1}});
-    assert.ok(run(`
+    run(`
       const g=new Game(LV[0]), z=g.zombie(200,2,'runner',8,3);
-      g.things=[z];g.next=500;g.whistleAt=${whistle};
-      g.usePower('slow');for(let i=0;i<600;i++)g.update(.01);
-      Math.abs(z.wz - ${200-8*(whistle===0?6:3.5)}) < .001 && Math.abs(g.dist-6*g.lv.speed)<.001`));
+      z.tx=0; g.things=[z];g.next=500;g.whistleAt=${whistle};
+      g.usePower('slow');for(let i=0;i<39;i++)g.update(.125);
+    `);
+    assert.ok(run('z.wz===200 && z.x===1.8 && g.t+g.extraStride===0'));
+    run('g.update(.25)');
+    assert.equal(run('z.wz'), whistle === 2 ? 198 : 199);
+    assert.ok(run('z.x<1.8 && Math.abs(g.dist-5.125*g.lv.speed)<.001'));
   }
+});
+test('Freeze interrupts aiming and prevents throws, lane switches and new whistles', () => {
+  const {run}=model({powers:{slow:1}});
+  run(`const g=new Game(LV[0]); g.next=500;
+    const c=g.zombie(PZ+2,0,'courier',2,2), b=g.zombie(PZ+5,2,'babka',2,1);
+    g.things=[c,b,g.zombie(PZ-1,0,'cop',1,1)];
+    g.delivery={owner:c,launched:false,age:0,...throws.courier};
+    g.usePower('slow'); g.update(.01)`);
+  assert.ok(run('!g.delivery && !b.switched && !c.thrown && g.whistleAt===Infinity'));
 });
 test('Volley clears only the forward lane and magnet collects across all lanes', () => {
   const {run}=model({powers:{magnet:1,volley:1}});

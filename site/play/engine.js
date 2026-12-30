@@ -181,7 +181,7 @@ function warningVisible(shot) {
 }
 const powers = {
   shield: { name: 'Щит', seconds: 5, tip: 'Защита от зомби и бросков · 5 с' },
-  slow: { name: 'Замедление', seconds: 5, tip: 'Зомби вдвое медленнее · 5 с' },
+  slow: { name: 'Заморозка', seconds: 5, tip: 'Зомби замирают на месте · 5 с' },
   volley: { name: 'Град стрел', seconds: 0.6, tip: 'Залп по всему ряду впереди' },
   magnet: { name: 'Магнит', seconds: 15, tip: 'Монеты со всех полос · 15 с' },
 };
@@ -231,6 +231,8 @@ class Game {
     SV.powers[id]--;
     save();
     this.until[id] = this.t + powers[id].seconds;
+    // Interrupt aiming, but projectiles already in flight remain dangerous.
+    if (id === 'slow' && !this.delivery?.launched) this.delivery = null;
     if (id === 'volley') {
       this.volleyX = laneX(this.lane);
       for (const th of this.things) {
@@ -296,13 +298,11 @@ class Game {
     const lv = this.lv;
     // Use game time, so pauses freeze both the signal and the five-second sprint.
     const since = this.t - this.whistleAt;
-    const boosted = Math.max(0, Math.min(5, since) - Math.max(0, since - dt));
     this.boostLeft = since >= 0 ? Math.max(0, 5 - since) : 0;
-    // Slow halves the current zombie speed, including the whistle multiplier.
-    const slowed = Math.max(0, Math.min(dt, this.until.slow - this.t + dt));
-    const overlap = Math.max(0, Math.min(this.t, this.until.slow, this.whistleAt + 5)
-      - Math.max(this.t - dt, this.whistleAt));
-    const enemyDt = dt + boosted - (slowed + overlap) / 2;
+    // Only the unfrozen part of this frame can overlap the whistle boost.
+    const activeDt = Math.max(0, Math.min(dt, this.t - this.until.slow));
+    const boosted = Math.max(0, Math.min(5, since) - Math.max(0, since - activeDt));
+    const enemyDt = activeDt + boosted;
     this.extraStride += enemyDt - dt;
     this.dist += lv.speed * dt;
     this.cd -= dt;
@@ -343,16 +343,16 @@ class Game {
       th.hitT = Math.max(0, th.hitT - dt);
       const previousZ = th.wz - this.dist + lv.speed * dt;
       th.wz -= th.v * enemyDt;
-      const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1) * (this.t < this.until.slow ? 0.5 : 1);
+      const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
-      if (throws[th.type] && !th.thrown && !this.delivery &&
+      if (activeDt > 0 && throws[th.type] && !th.thrown && !this.delivery &&
           z > PZ && z - PZ <= closingSpeed * throws[th.type].approach) {
         this.delivery = { ...throws[th.type], owner: th, target: laneX(this.lane), age: 0, launched: false };
         vib(35);
       }
       // Count down to the near edge of the hitbox, even on the fastest levels.
       const switchAt = th.superBabka ? PZ + 0.5 + closingSpeed * 0.48 : lv.speed * 2 + 8;
-      if (th.type === 'babka' && !th.switched && z < switchAt) {
+      if (activeDt > 0 && th.type === 'babka' && !th.switched && z < switchAt) {
         th.switched = true;
         const o = [];
         for (const d of [-1, 1]) {
@@ -373,7 +373,7 @@ class Game {
           th.tx = laneX(th.lane);
         }
       }
-      th.x += (th.tx - th.x) * Math.min(1, (dt - slowed / 2) * (th.superBabka ? 12 : 3.5));
+      th.x += (th.tx - th.x) * Math.min(1, activeDt * (th.superBabka ? 12 : 3.5));
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (this.t >= this.until.shield && previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
         this.die(th.type);
@@ -382,7 +382,7 @@ class Game {
       // Crossing the entire collision window alive is the only way to signal.
       if (th.type === 'cop' && !th.signalled && z <= PZ - 0.8) {
         th.signalled = true;
-        if (this.t >= this.until.shield) this.whistleAt = this.t + 0.32;
+        if (activeDt > 0 && this.t >= this.until.shield) this.whistleAt = this.t + 0.32;
       }
       if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9 + span)
         this.danger = Math.max(this.danger, 1 - (z - PZ) / (28 - PZ));

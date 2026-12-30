@@ -14,6 +14,8 @@ function resize() {
 }
 resize();
 addEventListener('resize', resize);
+// Номер обстановки: на Зимнике повторяется по кругу, на других маршрутах совпадает с уровнем
+const sceneOf = (g) => g.lv.scene ?? g.lv.index;
 const winterSkies = ['frostworks', 'town', 'plant', 'radar', 'relay', 'redStar'];
 async function loadArt() {
   paintBottle();
@@ -526,7 +528,7 @@ function drawWinterProp(id, x, y, d, flip, scale = 1) {
   ctx.restore();
 }
 function drawWinter(g, xAt, yAt) {
-  const level = g.lv.index;
+  const level = sceneOf(g);
   const marks = winterLandmarks[level % winterLandmarks.length];
   ctx.save();
   const step = 2.9;
@@ -602,7 +604,7 @@ const landmarks = [
   [2,3,5,2,4,3,0,5], [4,1,3,5,2,1,5,3],
 ];
 function drawSteppe(g, xAt, yAt) {
-  const level = g.lv.index;
+  const level = sceneOf(g);
   ctx.save();
   // Same world coordinates and perspective as the lane dashes.
   const first = Math.floor(g.dist / 3);
@@ -699,7 +701,7 @@ function drawForestProp(id, x, y, d, flip, scale = 1, alpha = 1) {
   ctx.restore();
 }
 function drawForest(g, xAt, yAt) {
-  const level = g.lv.index;
+  const level = sceneOf(g);
   const marks = forestLandmarks[level % forestLandmarks.length];
   ctx.save();
   const step = 2.5;
@@ -820,15 +822,15 @@ function world(g) {
   ctx.clearRect(0, 0, W, H);
   const location = g.lv.area || 'alley';
   const travel = location === 'alley' ? g.dist * .38 : g.dist;
-  if (drawYard) drawYard(travel, lane, bob, location, g.lv.index);
-  else if (location !== 'alley') drawRouteFallback(location, travel, lane, bob, g.lv.index);
+  if (drawYard) drawYard(travel, lane, bob, location, sceneOf(g));
+  else if (location !== 'alley') drawRouteFallback(location, travel, lane, bob, sceneOf(g));
   else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
   const depth = (z) => 6 / (z - PZ + 6);
   const xAt = (x, d) => W * (0.5 - 0.025 * lane + ((x / 1.8) * 0.31 - lane * 0.05) * d);
   const yAt = (d) => H * (0.44 + bob + 0.37 * d);
   const unit = Math.min(W * 0.46, H * 0.218);
   if (location === 'snow') {
-    if (g.lv.index === 0) {
+    if (sceneOf(g) === 0) {
       // Bridge the fixed gap in the skyline and the moving vanishing point.
       const x = xAt(0, 0), y = yAt(0), radius = W * .15;
       const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
@@ -953,8 +955,8 @@ function world(g) {
   }
   ctx.beginPath();
   const dust = location === 'sand', rain = location === 'forest';
-  const windSpeed = g.lv.area ? 0.07 + g.lv.index * 0.03 : 0.016;
-  for (let i = 1; i <= (g.lv.area ? 76 + 16 * g.lv.index : 88); i++) {
+  const windSpeed = g.lv.area ? 0.07 + sceneOf(g) * 0.03 : 0.016;
+  for (let i = 1; i <= (g.lv.area ? 76 + 16 * sceneOf(g) : 88); i++) {
     const f = ((i % 7) + 2) / 9,
       r = f * 1.5;
     const x = ((i * 0.618 + g.t * windSpeed + Math.sin(g.t + i) * 0.017) % 1) * W;

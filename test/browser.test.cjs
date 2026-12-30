@@ -221,7 +221,7 @@ test('Every level is a little harder than the previous one and matches the app',
 test('Side routes keep independent progress and leave the campaign intact', () => {
   const { run, load } = model({ unlocked: 7, best: { 0: 12 } });
   for (const id of ['snow', 'sand', 'forest']) {
-    assert.equal(run(`routes.${id}.levels.length`), id === 'snow' ? 6 : 5);
+    assert.equal(run(`routes.${id}.levels.length`), id === 'snow' ? 30 : 5);
     assert.equal(run(`progress('${id}').unlocked`), 1);
     assert.ok(run(`routes.${id}.levels.every((l,i) => l.area === '${id}' && l.index === i &&
       new Game(l,false,WEAP[0]).lv === l)`));
@@ -297,8 +297,8 @@ test('Courier unlocks at level 10 and super granny at 16 in each route', () => {
         g.things.some(t => t.superBabka)];
     }))
   `)) {
-    assert.equal(courier, area === 'alley' && index >= 9, area + ' courier ' + index);
-    assert.equal(superGranny, area === 'alley' && index >= 15, area + ' granny ' + index);
+    assert.equal(courier, index >= 9, area + ' courier ' + index);
+    assert.equal(superGranny, index >= 15, area + ' granny ' + index);
   }
 });
 
@@ -679,4 +679,19 @@ test('Chest descriptions list contents without odds', () => {
   assert.equal(m.run("chestText('common')"), 'Может выпасть:\nРедкий скин\n5–30 монет\n1–3 разные ульты');
   m.run("SV.skins.pistol=['std','rust']");
   assert.equal(m.run("chestText('common')"), 'Может выпасть:\n5–30 монет\n1–3 разные ульты');
+});
+
+test('Winter has 30 levels with cycling scenes and evenly rising speed', () => {
+  const { run } = model();
+  const levels = JSON.parse(run('JSON.stringify(routes.snow.levels)'));
+  assert.equal(new Set(levels.map((l) => l.name)).size, 30);
+  levels.forEach((l, i) => {
+    assert.equal(l.scene, i % 6);
+    if (!i) return;
+    assert.ok(Math.abs(l.speed - levels[i - 1].speed - 0.45) < 1e-9);
+    assert.ok(Math.abs(l.rush - levels[i - 1].rush - 0.01) < 1e-9);
+    assert.ok(l.length > levels[i - 1].length);
+  });
+  assert.equal(run("new Game(routes.snow.levels[29]).zombie(0,0,'runner',10,1).v"), 12.9);
+  assert.equal(run("new Game(LV[29]).zombie(0,0,'runner',10,1).v"), 10);
 });

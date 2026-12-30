@@ -877,8 +877,12 @@ function scream(t, w, h, killer) {
     ctx.drawImage(art.signal, 2, 2, cell - 4, cell - 4, (w - size) / 2 + shake, 0, size, size);
     return;
   }
-  // The backpack is a separate defeat cause, but belongs to the courier.
-  if (killer === 'courier' || killer === 'pack' || killer === 'drunk') {
+  if (killer === 'pack') {
+    const size = w * (1.2 + t);
+    ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
+    return;
+  }
+  if (killer === 'courier' || killer === 'drunk') {
     const portrait = killer === 'drunk' ? art.drunkFace : art.courierFace;
     const width = Math.max(w + 18, h / 1.5) * (1 + t * .6);
     ctx.drawImage(portrait, (w - width) / 2 + shake, (h - width * 1.5) * .22, width, width * 1.5);

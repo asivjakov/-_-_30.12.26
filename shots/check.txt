@@ -1,0 +1,15 @@
+установка Performing Streamed Install
+Success
+на экране ResumedActivity=ActivityRecord{6bfb11b u0 com.mygames.neoglyadyvaysya/.MainActivity t8}
+загрузка true|▶  БЕЖАТЬ|loot 9 с
+экран 412|915|1.3125|412|915|915|Chrome/113|true|24|30
+после сундука 35|0|false
+ролик 7.837265||Банка через 17 с
+после ролика банок 1|Получено банок: 1
+назад из магазина armory
+кадров за секунду 13
+свайп: ряд был, стал 1 1 состояние run|3.0
+назад в забеге: пауза true
+на экране ResumedActivity=ActivityRecord{77ad9cd u0 com.mygames.neoglyadyvaysya/.MainActivity t9}
+загрузка true|▶  БЕЖАТЬ|menu 2 с
+прогресс после перезапуска 777|1

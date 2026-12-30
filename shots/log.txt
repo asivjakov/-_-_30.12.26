@@ -1,0 +1,12 @@
+12-30 21:16:55.139     0     0 I init    : processing action (persist.device_config.lmkd_native.thrashing_limit_critical=*) from (/system/etc/init/lmkd.rc:44)
+12-30 21:16:55.149     0     0 I init    : processing action (lmkd.reinit=1) from (/system/etc/init/lmkd.rc:10)
+12-30 21:16:55.155     0     0 I init    : starting service 'exec 23 (/system/bin/lmkd --reinit)'...
+12-30 21:16:55.168     0     0 I init    : ... started service 'exec 23 (/system/bin/lmkd --reinit)' has pid 5596
+12-30 21:16:54.918   153   153 I lowmemorykiller: lmkd data connection established
+12-30 21:16:54.951   153   153 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-30 21:16:54.951   153   153 I lowmemorykiller: Properties reinitilized
+12-30 21:16:54.952  5596  5596 I lowmemorykiller: lmkd updated properties successfully
+12-30 21:16:54.952   153   153 I lowmemorykiller: lmkd data connection dropped
+12-30 21:16:54.952   153   153 I lowmemorykiller: closing lmkd data connection
+12-30 21:16:55.223     0     0 I init    : Service 'exec 23 (/system/bin/lmkd --reinit)' (pid 5596) exited with status 0 oneshot service took 0.057000 seconds in background
+12-30 21:16:55.227     0     0 I init    : Sending signal 9 to service 'exec 23 (/system/bin/lmkd --reinit)' (pid 5596) process group...

@@ -60,7 +60,7 @@ test('A chest grants only unowned skins of its rarity for purchased weapons, the
 });
 test('All levels and weapon configurations can start and reload', () => {
   const m = model();
-  assert.equal(m.run('LV.length'), 15);
+  assert.equal(m.run('LV.length'), 30);
   assert.equal(m.run('WEAP.length'), 5);
   assert.equal(m.run('SKINS.length'), 6);
   assert.equal(
@@ -191,4 +191,16 @@ test('Levels 1-8 give exactly one legendary chest, evenly spread', () => {
   for (const n of at) assert.ok(n > 850 && n < 1150, String(at));
   m.run('SV.best=Object.fromEntries(LV.map(l=>[l.index,1]));SV.legend=false');
   assert.equal(m.run('rollChest(3,false)'), 'legendary');
+});
+test('Every level is a little harder than the previous one and matches the app', () => {
+  const m = model();
+  assert.equal(
+    m.run(`LV.every((l,i)=>{const p=LV[i-1];return !p||l.speed>p.speed&&l.length>p.length&&l.gap<=p.gap&&
+      ['two','runner','babka','dark'].every(k=>l[k]>=p[k])})`),
+    true,
+  );
+  const dart = fs.readFileSync(path.join(__dirname, '../lib/levels.dart'), 'utf8');
+  const app = [...dart.matchAll(/Level\((\d+), '(.+?)', (.+?)\)/g)].map((r) => [r[2], ...r[3].split(',').map(Number)]);
+  const web = m.run('JSON.stringify(LV.map(l=>[l.name,l.length,l.speed,l.gap,l.two,l.runner,l.babka,l.dark]))');
+  assert.deepEqual(app, JSON.parse(web));
 });

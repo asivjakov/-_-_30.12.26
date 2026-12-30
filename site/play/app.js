@@ -38,6 +38,7 @@ function show(s) {
   $('stage').classList.toggle('running', s === 'game');
   wind();
   if (s === 'menu' || s === 'levels') renderMenu();
+  if (s === 'levels') $('lv').children[Math.min(SV.unlocked, LV.length) - 1].scrollIntoView({ block: 'center' });
   if (s === 'menu' && dailyCheck()) return;
   if (s === 'armory') renderArm();
   if (s === 'loot') {
@@ -48,7 +49,7 @@ function show(s) {
 function renderMenu() {
   const n = Math.min(SV.unlocked, LV.length);
   $('number').textContent =
-    SV.unlocked > LV.length ? 'Все уровни пройдены' : 'Уровень ' + String(n).padStart(2, '0') + ' / 15';
+    SV.unlocked > LV.length ? 'Все уровни пройдены' : 'Уровень ' + String(n).padStart(2, '0') + ' / ' + LV.length;
   $('place').textContent = LV[n - 1].name;
   $('m-coins').textContent = $('l-coins').textContent = SV.coins;
   $('stash').classList.toggle('new', SV.chests.length > 0 || day() > SV.claim);

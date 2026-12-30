@@ -182,7 +182,7 @@ class Game {
       if (lv.index >= 2 && rnd.nextDouble() < 0.06 + lv.index * 0.012) {
         // Толстый: медленный, живучий, занимает два ряда, третий свободен
         final l = rnd.nextBool() ? 0 : 1;
-        final fat = Thing.zombie(z, l, ZType.fat, 0.3 + rnd.nextDouble() * 0.5, rnd.nextDouble(), 6 + lv.index ~/ 2);
+        final fat = Thing.zombie(z, l, ZType.fat, 0.3 + rnd.nextDouble() * 0.5, rnd.nextDouble(), 6 + math.min(12, lv.index ~/ 2));
         fat.x = fat.tx = (laneX(l) + laneX(l + 1)) / 2;
         things.add(fat);
         _coins(z, [l, l + 1]);

@@ -78,20 +78,20 @@ void main() {
         return;
     }
     if (horizon < 0.) {
-        // Bleak post-apocalyptic winter road with dirty ash-grey snow and muddy ruts.
+        // Bleak post-apocalyptic winter road with dirty ash-grey snow and wide outer lanes.
         vec3 sky=texture2D(alley,vec2(uv.x,min(.94,uv.y*2.08))).rgb;
         float d=max(.001,(uv.y-.44-bob)/.37);
         float x=((uv.x-.5+.025*lane)/d+.05*lane)*1.8/.31;
         float z=6./d;
         vec2 snowUV=vec2(x/6.6+.5,(z+travel)/6.6);
         vec3 snow=texture2D(ice,snowUV).rgb;
-        float verge=smoothstep(2.4,3.55,abs(x));
-        float outer=smoothstep(5.0,11.8,abs(x));
-        float rut=exp(-pow((abs(x)-.55)*3.2,2.))+exp(-pow((abs(x)-1.35)*3.2,2.));
+        float verge=smoothstep(3.8,5.4,abs(x));
+        float outer=smoothstep(6.8,14.5,abs(x));
+        float rut=exp(-pow((abs(x)-.85)*2.5,2.))+exp(-pow((abs(x)-2.15)*2.4,2.));
         float drift=.04*sin((z+travel)*.38+sign(x)*1.7)*verge;
         vec3 roadTint=mix(vec3(.31,.35,.40),vec3(.19,.22,.27),smoothstep(.08,1.5,d));
         vec3 bankTint=mix(vec3(.38,.42,.47),vec3(.23,.27,.32),smoothstep(.08,1.5,d));
-        snow*=mix(roadTint*(1.-.22*rut),bankTint+drift,verge);
+        snow*=mix(roadTint*(1.-.20*rut),bankTint+drift,verge);
         snow*=1.-.52*outer;
         float mist=1.-smoothstep(.02,.22,d);
         snow=mix(snow,vec3(.22,.28,.33),mist*.58);
@@ -99,28 +99,28 @@ void main() {
         return;
     }
     if (horizon > 0.) {
-        // Rainy dark-autumn Russian forest: misty twilight sky + wet rutted mud road with organic rain puddles.
+        // Rainy dark-autumn Russian forest: misty twilight sky + wide wet mud road with organic rain puddles.
         vec3 sky=texture2D(alley,vec2(uv.x,min(.43,uv.y*.95))).rgb;
         float d=max(.001,(uv.y-.44-bob)/.37);
         float x=((uv.x-.5+.025*lane)/d+.05*lane)*1.8/.31;
         float z=6./d;
         vec2 mudUV=vec2(x/5.6+.5,(z+travel)/5.6);
         vec3 mudTex=texture2D(soil,mudUV).rgb;
-        float verge=smoothstep(2.35,3.35,abs(x));
-        float outer=smoothstep(4.6,11.2,abs(x));
-        float rut=exp(-pow((abs(x)-.68)*2.5,2.))+exp(-pow((abs(x)-1.52)*2.6,2.));
+        float verge=smoothstep(3.8,5.4,abs(x));
+        float outer=smoothstep(6.8,14.5,abs(x));
+        float rut=exp(-pow((abs(x)-.85)*2.4,2.))+exp(-pow((abs(x)-2.15)*2.3,2.));
         vec3 mudCol=pow(mudTex,vec3(1.25))*mix(vec3(.36,.30,.24),vec3(.20,.16,.13),smoothstep(.08,1.5,d));
-        mudCol*=1.-.32*rut;
-        // Fallen wet autumn leaves & dark damp moss creeping along the forest verge.
+        mudCol*=1.-.30*rut;
+        // Fallen wet autumn leaves & dark damp moss creeping along the wide forest verge.
         float leaf=smoothstep(.52,.70,mudTex.r)*smoothstep(.12,.80,verge+rut*.3);
         vec3 mossCol=mudTex*mix(vec3(.18,.26,.16),vec3(.09,.14,.09),smoothstep(.08,1.5,d));
         vec3 floorCol=mix(mudCol,mossCol,verge);
         floorCol=mix(floorCol,vec3(.38,.21,.09)*mix(.85,.45,smoothstep(.1,1.4,d)),leaf*.55);
-        // Organic broken rain puddles pooled in muddy hollows reflecting the pale teal-amber sky.
+        // Organic broken rain puddles pooled in muddy hollows across all three lanes.
         float pWave=sin((z+travel)*.48+x*1.1)*sin((z+travel)*.19-x*.7)+.45*cos((z+travel)*.83+x*1.8);
-        float puddle=smoothstep(.42,.74,rut*.52+pWave*.52+(.52-mudTex.r)*.45)*(1.-smoothstep(1.9,2.5,abs(x)));
+        float puddle=smoothstep(.42,.74,rut*.50+pWave*.52+(.52-mudTex.r)*.45)*(1.-smoothstep(3.0,3.9,abs(x)));
         float ripple=.03*sin(z*7.+travel*2.6+x*8.);
-        vec3 skyRefl=mix(vec3(.25,.37,.38),vec3(.52,.45,.35),exp(-abs(x)*.65))+ripple;
+        vec3 skyRefl=mix(vec3(.25,.37,.38),vec3(.52,.45,.35),exp(-abs(x)*.45))+ripple;
         skyRefl*=mix(.92,.58,smoothstep(.12,1.4,d));
         floorCol=mix(floorCol,skyRefl,puddle*.68);
         floorCol*=1.-.58*outer;
@@ -542,13 +542,13 @@ function drawWinter(g, xAt, yAt) {
       if (z < 2 || z > 98) continue;
       const d = 6 / z;
       const treeId = level === 1 && seed % 7 === 0 ? 5 : seed % 3 === 0 ? 1 : 0;
-      const scale = .90 + (seed % 9) * .045;
-      const offset = 5.5 + (seed % 17) * .19;
+      const scale = .92 + (seed % 9) * .045;
+      const offset = 7.2 + (seed % 17) * .22;
       const x = xAt(side * offset, d), y = yAt(d);
       ctx.globalAlpha = cl((98 - z) / 54);
       drawWinterProp(treeId, x, y, d, (seed & 1) === 1, scale);
     }
-    // Near roadside shoulders: dead brambles with rats, frozen dogs, barbed wire, ruins & crooked poles.
+    // Near roadside shoulders: pushed clear of the wide outer lanes (matching Campaign width).
     for (const side of [-1, 1]) {
       const n = i + (side > 0 ? 0 : 1);
       const seed = (n * 41 + level * 23 + (side > 0 ? 3 : 17)) % 101;
@@ -568,10 +568,12 @@ function drawWinter(g, xAt, yAt) {
       }
       const [, , , , width] = winterProps[id];
       const offset = id === 7
-        ? 3.55 + (seed % 5) * .14
-        : id === 2
-          ? 3.5
-          : 3.25 + width * .43 + (seed % 7) * .08;
+        ? 5.15 + (seed % 5) * .18
+        : id === 6 || id === 8
+          ? 4.95 + (seed % 6) * .16
+          : id === 2
+            ? 5.2
+            : 4.5 + width * .48 + (seed % 7) * .10;
       const x = xAt(side * offset, d), y = yAt(d);
       const flip = id === 2 || id === 3 || id === 4 ? side > 0 : (seed & 1) === 1;
       ctx.globalAlpha = cl((94 - z) / 48);
@@ -715,13 +717,13 @@ function drawForest(g, xAt, yAt) {
       if (level === 0) treeId = seed % 5 < 3 ? 0 : 1;      // Березняк: predominantly white birches
       else if (level === 3) treeId = seed % 4 === 0 ? 2 : 1; // Глухая чаща: dark taiga spruce + hollow oaks
       else treeId = seed % 5 === 0 ? 2 : seed % 2 === 0 ? 0 : 1;
-      const scale = 1.0 + (seed % 9) * .05;
-      const offset = 4.7 + (seed % 15) * .20;
+      const scale = 1.05 + (seed % 9) * .05;
+      const offset = 7.0 + (seed % 15) * .22;
       const alpha = cl((98 - z) / 50);
       ctx.globalAlpha = alpha;
       drawForestProp(treeId, xAt(side * offset, d), yAt(d), d, (seed & 1) === 1, scale, alpha);
     }
-    // Near muddy forest edge: mushroom stumps, fallen mossy logs, cabins, wells, watchtowers & lanterns.
+    // Near muddy forest edge: pushed clear of the wide outer lanes (matching Campaign width).
     for (const side of [-1, 1]) {
       const n = i + (side > 0 ? 0 : 1);
       const seed = (n * 43 + level * 19 + (side > 0 ? 5 : 23)) % 101;
@@ -740,9 +742,9 @@ function drawForest(g, xAt, yAt) {
         else continue;
       }
       const [, , , , width] = forestProps[id];
-      const offset = id === 6 || id === 7
-        ? 3.25 + (seed % 6) * .12
-        : 3.15 + width * .42 + (seed % 7) * .08;
+      const offset = id === 6 || id === 7 || id === 8
+        ? 4.9 + (seed % 6) * .16
+        : 4.55 + width * .46 + (seed % 7) * .10;
       // Orient lantern signposts (8) & cabins (3) so the lantern/door faces inward toward the trail.
       const flip = id === 8 ? side > 0 : id === 3 ? side < 0 : (seed & 1) === 1;
       const alpha = cl((92 - z) / 46);

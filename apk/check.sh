@@ -22,8 +22,9 @@ P
 }
 adb install ne-oglyadyvaysya.apk
 adb logcat -c
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $APP/.MainActivity
-sleep 25; shot 1-start
+sleep 40; shot 1-start
 tap 'Открыть сундук'; sleep 6; shot 2-chest
 tap 'Дальше'; sleep 3; shot 3-menu
 tap 'Магазин'; sleep 3; tap 'Сундуки'; sleep 3; shot 4-shop
@@ -32,7 +33,7 @@ adb shell input keyevent BACK; sleep 3; shot 7-back
 tap 'Бежать'; sleep 2; shot 8-run
 adb shell input swipe 540 1300 200 1300 80; sleep 1; shot 9-run
 adb shell input keyevent BACK; sleep 2; shot 10-pause
-adb shell am force-stop $APP; sleep 2; adb shell am start -W -n $APP/.MainActivity; sleep 15; shot 11-restart
+adb shell am force-stop $APP; sleep 2; adb shell am start -W -n $APP/.MainActivity; sleep 40; shot 11-restart
 adb shell dumpsys package com.google.android.webview | grep versionName | head -1
 adb logcat -d > shots/log.txt
 grep -E "Game *:|FATAL|AndroidRuntime" shots/log.txt | head -60

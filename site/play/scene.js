@@ -14,16 +14,23 @@ function resize() {
 }
 resize();
 addEventListener('resize', resize);
+// Картинка сразу распаковывается, чтобы не было паузы при первом появлении на экране.
+// img.decode() не годится: на телефонах он отказывает, когда больших картинок много сразу
+async function loadImage(src) {
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(Error('Не загрузилась картинка ' + src));
+    img.src = src;
+  });
+  return window.createImageBitmap ? createImageBitmap(img).catch(() => img) : img;
+}
 async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
     ...[...Object.keys(routes), 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
-      const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'zombie' ? 75 : 64);
-      await img.decode();
-      // Распакованная картинка: без паузы при первом появлении на экране
-      art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
+      art[name] = await loadImage('art/' + name + '.webp?v=' + (name === 'zombie' ? 75 : 64));
     }),
   ]);
   try {

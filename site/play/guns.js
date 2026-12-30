@@ -13,11 +13,8 @@ async function loadGuns() {
   await Promise.all(
     WEAP.flatMap((w) =>
       SKINS.map(async (s) => {
-        const img = new Image(),
-          key = w.id + '_' + s.id;
-        img.src = 'art/guns/' + key + '.webp';
-        await img.decode();
-        gunArt[key] = img;
+        const key = w.id + '_' + s.id;
+        gunArt[key] = await loadImage('art/guns/' + key + '.webp');
       }),
     ),
   );

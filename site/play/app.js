@@ -496,7 +496,8 @@ loadArt()
     if (scr === 'armory') renderArm();
     requestAnimationFrame(loop);
   })
-  .catch(() => {
+  .catch((error) => {
+    console.error(String(error), error?.stack);
     $('run').textContent = 'Повторить загрузку';
     $('run').disabled = false;
     $('run').onclick = () => location.reload();

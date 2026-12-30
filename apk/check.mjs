@@ -58,6 +58,10 @@ async function launch() {
   return run;
 }
 try {
+  // Эмулятор рисует без видеокарты и на полном экране зависает
+  adb('shell', 'wm', 'size', '540x1200');
+  adb('shell', 'wm', 'density', '210');
+  await wait(15000);
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   log('установка', text('install', 'ne-oglyadyvaysya.apk'));
   adb('logcat', '-c');
@@ -89,7 +93,7 @@ try {
   shot('06-run');
   log('кадров за секунду', await run('new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t<2000?requestAnimationFrame(f):r(n/2)})()})', true));
   const lane = await run('game.lane');
-  adb('shell', 'input', 'swipe', '800', '1200', '200', '1200', '300');
+  adb('shell', 'input', 'swipe', '400', '600', '80', '600', '300');
   await wait(1500);
   log('свайп: ряд был, стал', lane, await run('game.lane'), 'состояние', await run('[game.state, game.t.toFixed(1)].join("|")'));
   adb('shell', 'input', 'keyevent', '4');

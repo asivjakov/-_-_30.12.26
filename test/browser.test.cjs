@@ -573,3 +573,25 @@ test('Each power independently locks for five seconds after its effect ends', ()
     assert.ok(run('g.t = g.until[id] + 5; g.usePower(id) && charges(id) === 0'));
   }
 });
+
+test('Jump scares show the attacker, including the owner of the thrown backpack', () => {
+  const ctx = {setTransform() {}, fillRect() {}, drawImage(image) { this.last = image; }};
+  const canvas = {clientWidth:390, clientHeight:844, getContext:()=>ctx, addEventListener() {}};
+  const scope = vm.createContext({
+    document: {querySelectorAll:()=>[], getElementById:()=>canvas, createElement:()=>canvas},
+    devicePixelRatio:2, addEventListener() {},
+  });
+  for (const file of ['engine.js','scene.js'])
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
+  const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
+    fat:'heavy', courier:'courierFace', pack:'courierFace', drunk:'drunkFace'};
+  for (const name of Object.values(portraits)) {
+    assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
+    vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);
+  }
+  for (const [killer, name] of Object.entries(portraits)) {
+    ctx.last = null;
+    vm.runInContext(`scream(.2, W, H, '${killer}')`, scope);
+    assert.equal(ctx.last?.name, name, killer);
+  }
+});

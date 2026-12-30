@@ -19,7 +19,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'fence', 'soil', 'roadside', 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'fence', 'soil', 'roadside', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) || name === 'fence' ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -877,9 +877,11 @@ function scream(t, w, h, killer) {
     ctx.drawImage(art.signal, 2, 2, cell - 4, cell - 4, (w - size) / 2 + shake, 0, size, size);
     return;
   }
-  if (killer === 'pack') {
-    const size = w * (1.2 + t);
-    ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
+  // The backpack is a separate defeat cause, but belongs to the courier.
+  if (killer === 'courier' || killer === 'pack' || killer === 'drunk') {
+    const portrait = killer === 'drunk' ? art.drunkFace : art.courierFace;
+    const width = Math.max(w + 18, h / 1.5) * (1 + t * .6);
+    ctx.drawImage(portrait, (w - width) / 2 + shake, (h - width * 1.5) * .22, width, width * 1.5);
     return;
   }
   if (killer === 'fat') {

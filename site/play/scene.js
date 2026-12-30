@@ -19,9 +19,9 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'soil', 'roadside', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -99,33 +99,34 @@ void main() {
         return;
     }
     if (horizon > 0.) {
-        vec2 origin=vec2(.5,horizon);
-        // A roadside point moves away from the vanishing point as its
-        // distance decreases. Use the same travel clock as the ground.
-        float side=sign(p.x);
-        float eye=.14*lane;
-        float width=2.3-side*eye;
-        float wall=max(.001,abs(p.x)/width);
-        float floorZ=max(.001,p.y);
-        // Overlap two consecutive sections instead of mirroring buildings
-        // and pylons. Their screen velocity stays continuous across the seam.
-        float phase=mod(1./wall+travel-4.7,8.);
-        float a=1./(4.7+phase);
-        float b=tile(1./floorZ,2.1,2.7);
-        vec2 wallUV=origin+vec2(side*2.3,p.y/wall)*a;
-        vec2 roadUV=origin+vec2((p.x/floorZ+eye)*.42,1.)*b;
-        vec3 roadside=texture2D(alley,wallUV).rgb;
-        float across=smoothstep(0.,2.15,phase);
-        vec2 nextUV=origin+vec2(side*2.3,p.y/wall)/(12.7+phase);
-        roadside=mix(texture2D(alley,nextUV).rgb,roadside,across);
-        vec3 road=texture2D(alley,roadUV).rgb;
-        vec2 farUV=origin+p*.92;
-        farUV.x-=p.x*.18*smoothstep(.15,.38,-p.y);
-        vec3 distant=texture2D(alley,farUV).rgb;
-        float ground=smoothstep(-.012,.025,p.y-wall);
-        float fade=smoothstep(.017,.065,max(wall,floorZ));
-        float sky=smoothstep(-2.65,-1.65,p.y/wall);
-        gl_FragColor=vec4(mix(distant,mix(roadside,road,ground),fade*sky),1.);
+        // Rainy dark-autumn Russian forest: misty twilight sky + wet rutted mud road with organic rain puddles.
+        vec3 sky=texture2D(alley,vec2(uv.x,min(.43,uv.y*.95))).rgb;
+        float d=max(.001,(uv.y-.44-bob)/.37);
+        float x=((uv.x-.5+.025*lane)/d+.05*lane)*1.8/.31;
+        float z=6./d;
+        vec2 mudUV=vec2(x/5.6+.5,(z+travel)/5.6);
+        vec3 mudTex=texture2D(soil,mudUV).rgb;
+        float verge=smoothstep(2.35,3.35,abs(x));
+        float outer=smoothstep(4.6,11.2,abs(x));
+        float rut=exp(-pow((abs(x)-.68)*2.5,2.))+exp(-pow((abs(x)-1.52)*2.6,2.));
+        vec3 mudCol=pow(mudTex,vec3(1.25))*mix(vec3(.36,.30,.24),vec3(.20,.16,.13),smoothstep(.08,1.5,d));
+        mudCol*=1.-.32*rut;
+        // Fallen wet autumn leaves & dark damp moss creeping along the forest verge.
+        float leaf=smoothstep(.52,.70,mudTex.r)*smoothstep(.12,.80,verge+rut*.3);
+        vec3 mossCol=mudTex*mix(vec3(.18,.26,.16),vec3(.09,.14,.09),smoothstep(.08,1.5,d));
+        vec3 floorCol=mix(mudCol,mossCol,verge);
+        floorCol=mix(floorCol,vec3(.38,.21,.09)*mix(.85,.45,smoothstep(.1,1.4,d)),leaf*.55);
+        // Organic broken rain puddles pooled in muddy hollows reflecting the pale teal-amber sky.
+        float pWave=sin((z+travel)*.48+x*1.1)*sin((z+travel)*.19-x*.7)+.45*cos((z+travel)*.83+x*1.8);
+        float puddle=smoothstep(.42,.74,rut*.52+pWave*.52+(.52-mudTex.r)*.45)*(1.-smoothstep(1.9,2.5,abs(x)));
+        float ripple=.03*sin(z*7.+travel*2.6+x*8.);
+        vec3 skyRefl=mix(vec3(.25,.37,.38),vec3(.52,.45,.35),exp(-abs(x)*.65))+ripple;
+        skyRefl*=mix(.92,.58,smoothstep(.12,1.4,d));
+        floorCol=mix(floorCol,skyRefl,puddle*.68);
+        floorCol*=1.-.58*outer;
+        float mist=1.-smoothstep(.02,.24,d);
+        floorCol=mix(floorCol,vec3(.22,.32,.31),mist*.68);
+        gl_FragColor=vec4(mix(sky,floorCol,smoothstep(.016,.15,d)),1.);
         return;
     }
     vec3 sky=texture2D(alley,center+p).rgb;
@@ -656,11 +657,147 @@ function drawSteppeFallback(distance, lane, bob) {
   ctx.restore();
 }
 
+// Russian forest atlas rectangles in source pixels, followed by width in world units.
+// Double birch, lichen taiga spruce, hollow gnarled oak, forester's cabin, mossy well,
+// hunting watchtower, mushroom stump, fallen mossy hollow log, broken fence + glowing lantern signpost.
+const forestProps = [
+  [60, 4, 220, 333, 5.2], [409, 4, 205, 333, 5.6], [703, 4, 298, 333, 5.8],
+  [4, 380, 333, 263, 4.8], [348, 345, 326, 333, 3.2], [717, 345, 271, 333, 4.0],
+  [4, 728, 333, 249, 2.3], [345, 748, 333, 209, 3.1], [686, 686, 333, 333, 3.1],
+];
+const forestLandmarks = [
+  [0, 8, 6, 0, 7, 1, 8, 0], // Березняк: густые берёзы, указатели с фонарём, пни, поваленные стволы
+  [7, 2, 6, 8, 4, 7, 2, 6], // Гнилая колея: коряги, поваленные стволы, колодец, пни с поганками
+  [3, 4, 8, 5, 1, 3, 6, 8], // Дом лесника: избы со свечой в окне, колодец, вышка, фонарь
+  [1, 2, 7, 1, 5, 2, 6, 1], // Глухая чаща: вековые ели, корявые дубы, вышка, бурелом
+  [8, 2, 3, 5, 8, 4, 2, 7], // Без вести: фонари с лентой, вышки, заброшенные избы, коряги
+];
+function drawForestProp(id, x, y, d, flip, scale = 1, alpha = 1) {
+  const [sx, sy, sw, sh, width] = forestProps[id];
+  const w = W * (.31 / 1.8) * width * scale * d;
+  const h = (w * sh) / sw;
+  if (x + w / 2 < -24 || x - w / 2 > W + 24) return;
+  if (id < 6) disc(x, y, w * .34, Math.max(1.5, w * .03), '#060c0b55');
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(art.forestProps, sx, sy, sw, sh, -w / 2, -h * .95, w, h);
+  // Subtle eerie warm amber glow around the forester's candle window (3) and hanging trail lantern (8).
+  if ((id === 3 || id === 8) && alpha > .18) {
+    const gx = id === 8 ? w * .36 : w * .04;
+    const gy = id === 8 ? -h * .52 : -h * .28;
+    const gr = w * (id === 8 ? .28 : .22);
+    const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    glow.addColorStop(0, 'rgba(255,180,76,' + (.26 * alpha) + ')');
+    glow.addColorStop(.5, 'rgba(235,126,38,' + (.09 * alpha) + ')');
+    glow.addColorStop(1, 'rgba(235,126,38,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+  }
+  ctx.restore();
+}
+function drawForest(g, xAt, yAt) {
+  const level = g.lv.index;
+  const marks = forestLandmarks[level % forestLandmarks.length];
+  ctx.save();
+  const step = 2.5;
+  const first = Math.floor(g.dist / step);
+  for (let i = first + 37; i >= first; i--) {
+    const zBase = i * step + 1.1 - g.dist;
+    if (zBase < 1.8 || zBase > 98) continue;
+    // Dense towering dark woodland wall of birches, lichen spruces and gnarled hollow oaks.
+    for (const side of [-1, 1]) {
+      const seed = (i * 59 + level * 29 + (side > 0 ? 11 : 37)) % 97;
+      const z = zBase + (seed % 9) * .12;
+      if (z < 2 || z > 98) continue;
+      const d = 6 / z;
+      let treeId;
+      if (level === 0) treeId = seed % 5 < 3 ? 0 : 1;      // Березняк: predominantly white birches
+      else if (level === 3) treeId = seed % 4 === 0 ? 2 : 1; // Глухая чаща: dark taiga spruce + hollow oaks
+      else treeId = seed % 5 === 0 ? 2 : seed % 2 === 0 ? 0 : 1;
+      const scale = 1.0 + (seed % 9) * .05;
+      const offset = 4.7 + (seed % 15) * .20;
+      const alpha = cl((98 - z) / 50);
+      ctx.globalAlpha = alpha;
+      drawForestProp(treeId, xAt(side * offset, d), yAt(d), d, (seed & 1) === 1, scale, alpha);
+    }
+    // Near muddy forest edge: mushroom stumps, fallen mossy logs, cabins, wells, watchtowers & lanterns.
+    for (const side of [-1, 1]) {
+      const n = i + (side > 0 ? 0 : 1);
+      const seed = (n * 43 + level * 19 + (side > 0 ? 5 : 23)) % 101;
+      const z = zBase + (seed % 7) * .13;
+      if (z < 2 || z > 92) continue;
+      const d = 6 / z;
+      const major = n % 4 === 0;
+      let id;
+      if (major) {
+        id = marks[Math.floor(n / 4 + (side < 0 ? 3 : 1)) % 8];
+      } else {
+        const r = seed % 10;
+        if (r < 4) id = 6;       // mushroom stump + wet ferns
+        else if (r < 7) id = 7;  // fallen mossy hollow log
+        else if (r === 7) id = 8; // lantern signpost
+        else continue;
+      }
+      const [, , , , width] = forestProps[id];
+      const offset = id === 6 || id === 7
+        ? 3.25 + (seed % 6) * .12
+        : 3.15 + width * .42 + (seed % 7) * .08;
+      // Orient lantern signposts (8) & cabins (3) so the lantern/door faces inward toward the trail.
+      const flip = id === 8 ? side > 0 : id === 3 ? side < 0 : (seed & 1) === 1;
+      const alpha = cl((92 - z) / 46);
+      ctx.globalAlpha = alpha;
+      drawForestProp(id, xAt(side * offset, d), yAt(d), d, flip, 1, alpha);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Drifting low teal swamp-mist ribbon across the damp forest horizon.
+  const drift = Math.sin(g.t * .45) * W * .04;
+  const haze = ctx.createLinearGradient(0, H * .34, 0, H * .59);
+  haze.addColorStop(0, '#5a7e7b00');
+  haze.addColorStop(.45, level === 4 ? '#7ea39e60' : '#5e827f3c');
+  haze.addColorStop(1, '#263a3800');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, H * .34, W, H * .25);
+  // Subtle dark overhanging forest canopy vignette in the upper corners.
+  for (const side of [-1, 1]) {
+    const cx = side < 0 ? 0 : W;
+    const canopy = ctx.createRadialGradient(cx + drift * .3, 0, W * .05, cx, H * .04, W * .62);
+    canopy.addColorStop(0, 'rgba(6,13,11,.62)');
+    canopy.addColorStop(.55, 'rgba(8,16,14,.22)');
+    canopy.addColorStop(1, 'rgba(8,16,14,0)');
+    ctx.fillStyle = canopy;
+    ctx.fillRect(0, 0, W, H * .42);
+  }
+  ctx.restore();
+}
+
+function drawForestFallback(distance, lane, bob) {
+  ctx.save();
+  ctx.drawImage(art.forest, 0, 0, art.forest.width, art.forest.height * .45, 0, 0, W, H * .47);
+  const horizon = H * (.44 + bob);
+  const step = Math.max(2, Math.round(H / 300));
+  ctx.fillStyle = '#181e1c';
+  ctx.fillRect(0, horizon, W, H - horizon);
+  for (let y = horizon + .012 * H; y < H; y += step) {
+    const d = (y - horizon) / (.37 * H);
+    const span = W * .31 * 3.5 * d;
+    const center = W * (.5 - .025 * lane - .05 * lane * d);
+    const v = Math.abs(((6 / d + distance) / 6.2) % 2 - 1);
+    ctx.globalAlpha = cl((d - .03) * 5) * .45;
+    for (let x = center - span / 2 - Math.ceil(center / span) * span; x < W; x += span)
+      ctx.drawImage(art.soil, 0, v * 509, 512, 3, x, y, span + 1, step + 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
 // Canvas fallback: overlap two forward passes around the same vanishing
 // point. The outgoing layer fades completely before its scale resets.
 function drawRouteFallback(location, travel, lane, bob, level = 0) {
   if (location === 'sand') return drawSteppeFallback(travel, lane, bob);
   if (location === 'snow') return drawWinterFallback(level, travel, lane, bob);
+  if (location === 'forest') return drawForestFallback(travel, lane, bob);
   const phase = (travel / 14) % 1;
   const horizon = 0.415;
   const x = W * (0.5 - lane * 0.03), y = H * (0.44 + bob);
@@ -680,7 +817,7 @@ function world(g) {
     lane = g.px / 1.8;
   ctx.clearRect(0, 0, W, H);
   const location = g.lv.area || 'alley';
-  const travel = location === 'sand' || location === 'snow' ? g.dist : g.dist * .38;
+  const travel = location === 'alley' ? g.dist * .38 : g.dist;
   if (drawYard) drawYard(travel, lane, bob, location, g.lv.index);
   else if (location !== 'alley') drawRouteFallback(location, travel, lane, bob, g.lv.index);
   else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
@@ -702,6 +839,7 @@ function world(g) {
     drawWinter(g, xAt, yAt);
   }
   if (location === 'sand') drawSteppe(g, xAt, yAt);
+  if (location === 'forest') drawForest(g, xAt, yAt);
   for (const x of [-0.9, 0.9]) {
     line(xAt(x, 0.1), yAt(0.1), xAt(x, 1.6), yAt(1.6), '#fff3', 1);
     for (let i = 0; i < 36; i++) {

@@ -15,6 +15,7 @@ function resize() {
 resize();
 addEventListener('resize', resize);
 async function loadArt() {
+  paintBottle();
   await Promise.all([
     loadGuns(),
     ...[...Object.keys(routes), 'pack', 'signal', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
@@ -149,6 +150,7 @@ function line(x, y, u, v, c, width) {
 // The officer uses a compact 4 × 2 sheet. Other characters use 8 × 8.
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
+  drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
   fat: { sheet: 'heavy', columns: 8, order: frames64 },
   hero: { sheet: 'hero', columns: 8, order: frames64 },
@@ -197,6 +199,28 @@ function enemyCycle(th, time) {
   }
   return th.seed + time * hz;
 }
+// Cache the glass and paper label once for both the hand and the projectile.
+const vodka = document.createElement('canvas');
+vodka.width = 100;
+vodka.height = 300;
+function paintBottle() {
+  const c = vodka.getContext('2d');
+  const glass = c.createLinearGradient(8, 0, 92, 0);
+  ['#173d49','#ecffff','#5390a4','#225364','#cdfaff'].forEach((color,i) => glass.addColorStop(i / 4,color));
+  c.fillStyle = glass;
+  c.strokeStyle = '#ccfaff';
+  c.lineWidth = 4;
+  c.beginPath();
+  c.moveTo(32,12); c.lineTo(32,79); c.quadraticCurveTo(8,92,8,115);
+  c.lineTo(8,286); c.lineTo(92,286); c.lineTo(92,115);
+  c.quadraticCurveTo(92,92,68,79); c.lineTo(68,12); c.closePath();
+  c.fill(); c.stroke();
+  c.fillStyle = '#cf2926'; c.fillRect(28,4,44,25);
+  c.fillStyle = '#fcf2d5'; c.fillRect(8,133,84,108);
+  c.fillStyle = '#1f406d'; c.fillRect(8,206,84,30);
+  c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('ВОДКА',50,175);
+  c.fillStyle = '#fff'; c.font = 'bold 19px sans-serif'; c.fillText('40°',50,228);
+}
 function drawEnemy(th, t, h, width, shot) {
   const gait = th.type === 'courier' ? gaits.runner : gaits[th.type],
     death = cl(th.dieT / 0.5);
@@ -217,11 +241,19 @@ function drawEnemy(th, t, h, width, shot) {
   if (th.hitT > 0) ctx.scale(1 + th.hitT * 0.5, 1 - th.hitT * 0.5);
   if (th.seed > 0.5) ctx.scale(-1, 1);
   if (th.type === 'courier' && !th.thrown) {
-    const lift = shot?.owner === th ? shot.age / aimTime : 0;
+    const lift = shot?.owner === th ? shot.age / shot.aim : 0;
     ctx.save();
     ctx.translate(h * (0.06 + lift * 0.21), -h * (0.79 + lift * 0.28));
     ctx.rotate(-0.15 + lift * 0.6);
     ctx.drawImage(art.pack, -h * 0.27, -h * 0.26, h * 0.54, h * 0.52);
+    ctx.restore();
+  }
+  if (th.type === 'drunk' && !th.thrown) {
+    const lift = shot?.owner === th ? shot.age / shot.aim : 0;
+    ctx.save();
+    ctx.translate(-width * 0.39, -h * 0.8);
+    ctx.rotate(-0.45 + lift);
+    ctx.drawImage(vodka, -h * 0.055, -h * 0.26, h * 0.11, h * 0.33);
     ctx.restore();
   }
   drawPose(gait, index, h, width);
@@ -414,12 +446,14 @@ function world(g) {
   if (shot) {
     const x = xAt(shot.target, 1);
     ctx.save();
-    ctx.fillStyle = '#ff37004d';
-    ctx.fillRect(x - W * 0.135, H * 0.56, W * 0.27, H * 0.29);
+    if (warningVisible(shot)) {
+      ctx.fillStyle = '#ff370070';
+      ctx.fillRect(x - W * 0.135, H * 0.56, W * 0.27, H * 0.29);
+    }
     ctx.fillStyle = '#ffcf36';
     ctx.font = 'bold ' + W * 0.043 + 'px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
+    ctx.fillText(shot.owner.type === 'drunk' ? '⚠  БУТЫЛКА · УВЕРНИСЬ' : '⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
     ctx.restore();
   }
   const px = xAt(g.px, 1),
@@ -446,7 +480,7 @@ function world(g) {
     my = pivotY + handX * Math.sin(lean) + handY * Math.cos(lean);
   shots(g, mx, my, unit, depth, xAt, yAt);
   if (shot?.launched) {
-    const u = cl((shot.age - aimTime) / flightTime);
+    const u = cl((shot.age - shot.aim) / shot.flight);
     const d = depth(PZ + shot.distance * (1 - u));
     const x = xAt(shot.owner.x * (1 - u) + shot.target * u, d);
     const y = yAt(d) - unit * d * (1.24 - 0.65 * u + 1.6 * Math.sin(Math.PI * u));
@@ -454,7 +488,8 @@ function world(g) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(u * tau);
-    ctx.drawImage(art.pack, -size / 2, -size / 2, size, size);
+    if (shot.owner.type === 'drunk') ctx.drawImage(vodka, -size / 6, -size / 2, size / 3, size);
+    else ctx.drawImage(art.pack, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
   const light = ctx.createRadialGradient(px, H * 0.57, W * 0.18, px, H * 0.57, H * 0.62);
@@ -494,7 +529,29 @@ function world(g) {
     ctx.fillStyle = '#fff6';
     ctx.fill();
   }
+  if (g.state === 'run' && g.t < g.drunkUntil) doubleVision(g);
   if (g.state === 'run' && g.t >= g.whistleAt - 0.32 && g.t < g.whistleAt + 5) drawSignal(g);
+}
+function doubleVision(g) {
+  const remaining = g.drunkUntil - g.t;
+  const dx = W * (0.057 + 0.022 * Math.sin(g.t * 4));
+  const dy = H * 0.009 * Math.cos(g.t * 3);
+  ctx.save();
+  ctx.globalAlpha = 0.41 * cl(remaining * 4);
+  // Sample the composited actors once, then add a faint offset of the road.
+  ctx.drawImage(cv, dx, dy, W, H);
+  if (drawYard) {
+    ctx.globalAlpha *= 0.42;
+    ctx.drawImage(yard, dx, dy, W, H);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#072933ee';
+  ctx.fillRect(W * 0.13, H * 0.115, W * 0.74, 32);
+  ctx.fillStyle = '#acf4ff';
+  ctx.font = 'bold ' + Math.min(W * 0.04, 19) + 'px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('←  УПРАВЛЕНИЕ НАОБОРОТ  →  ' + Math.ceil(remaining) + ' с', W / 2, H * 0.115 + 22);
+  ctx.restore();
 }
 function drawSignal(g) {
   const age = g.t - g.whistleAt;

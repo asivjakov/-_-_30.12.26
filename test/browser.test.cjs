@@ -343,3 +343,49 @@ test('A boosted runner cannot skip the player at 20 fps', () => {
     g.killer;
   `), 'runner');
 });
+
+test('Bottle throwers appear only from level 25', () => {
+  const { run } = model();
+  for (const index of [23,24,29]) {
+    assert.equal(run(`(() => {
+      const g = new Game(LV[${index}]);
+      g.dist = g.lv.length;
+      g.spawn();
+      return g.things.some(t => t.type === 'drunk');
+    })()`), index >= 24);
+  }
+});
+
+test('Courier flashes twice then pauses, bottle hits in half the time', () => {
+  const { run } = model();
+  assert.ok(run(`
+    [0,.08,.12,.19,.24,.28,.45,.75].map(age =>
+      Number(warningVisible({age, owner:{type:'courier'}}))).join('') === '11011000'
+  `));
+  assert.ok(run('throws.drunk.aim * 2 === throws.courier.aim && throws.drunk.flight * 2 === throws.courier.flight'));
+});
+
+test('Bottle reverses movement for five seconds only on hit, including after thrower dies', () => {
+  for (const action of ['hit','dodge','interrupt','late']) {
+    const { run } = model();
+    run(`function onEnd() {}
+      const g = new Game(LV[24]), enemy = g.zombie(28,0,'drunk',4,4);
+      g.things.push(enemy); g.next=2000;
+      function tick(n) { while(n--) g.update(.01); }
+      tick(2);`);
+    if (action === 'dodge') run('g.move(1)');
+    if (action === 'interrupt') run('enemy.dieT=0');
+    run('tick(30)');
+    if (action === 'late') run('enemy.dieT=0');
+    run('tick(22)');
+    assert.equal(run('g.state'), 'run');
+    if (action === 'dodge' || action === 'interrupt') {
+      assert.equal(run('g.drunkUntil'), 0);
+    } else {
+      assert.ok(run('g.drunkUntil - g.t > 4.95 && g.drunkUntil - g.t <= 5'));
+      assert.equal(run('g.move(-1); g.lane'), 2);
+      assert.equal(run('tick(500); g.move(-1); g.lane'), 1);
+      assert.equal(run('g.state'), 'run');
+    }
+  }
+});

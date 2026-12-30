@@ -166,7 +166,14 @@ const vib = (ms) => {
 
 /* ================= ЛОГИКА ================= */
 const PZ = 2.6;
-const aimTime = 0.52, flightTime = 0.48;
+const throws = {
+  courier: { aim: 0.52, flight: 0.48, approach: 1.32 },
+  drunk: { aim: 0.26, flight: 0.24, approach: 0.97 },
+};
+function warningVisible(shot) {
+  return shot.owner.type === 'drunk' ? shot.age < shot.aim :
+    shot.age < 0.09 || (shot.age >= 0.16 && shot.age < 0.25);
+}
 class Game {
   constructor(lv, demo = false, baseWeapon = WEAP[0]) {
     const weapon = weaponStats(baseWeapon);
@@ -186,6 +193,9 @@ class Game {
       things: [],
       next: 34,
       delivery: null,
+      drunkUntil: 0,
+      drunkAt: 235,
+      nextThrower: 0,
       grannyCount: 0,
       copAt: 165,
       whistleAt: Infinity,
@@ -201,7 +211,7 @@ class Game {
     });
   }
   move(d) {
-    if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + d));
+    if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + (this.t < this.drunkUntil ? -d : d)));
   }
   die(killer) {
     this.state = 'dead';
@@ -218,14 +228,19 @@ class Game {
       return;
     }
     shot.age += dt;
-    if (!shot.launched && shot.age >= aimTime) {
+    if (!shot.launched && shot.age >= shot.aim) {
       shot.launched = true;
       shot.owner.thrown = true;
       shot.distance = shot.owner.wz - this.dist - PZ;
     }
-    if (shot.age >= aimTime + flightTime) {
+    if (shot.age >= shot.aim + shot.flight) {
       this.delivery = null;
-      if (Math.abs(this.px - shot.target) < 0.9) this.die('pack');
+      if (Math.abs(this.px - shot.target) < 0.9) {
+        if (shot.owner.type === 'drunk') {
+          this.drunkUntil = this.t + 5;
+          vib([45, 50, 45]);
+        } else this.die('pack');
+      }
     }
   }
   update(dt) {
@@ -282,9 +297,9 @@ class Game {
       th.wz -= th.v * (dt + boosted);
       const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
-      if (th.type === 'courier' && !th.thrown && !this.delivery &&
-          z > PZ && z - PZ <= closingSpeed * 1.32) {
-        this.delivery = { owner: th, target: laneX(this.lane), age: 0, launched: false };
+      if (throws[th.type] && !th.thrown && !this.delivery &&
+          z > PZ && z - PZ <= closingSpeed * throws[th.type].approach) {
+        this.delivery = { ...throws[th.type], owner: th, target: laneX(this.lane), age: 0, launched: false };
         vib(35);
       }
       // Count down to the near edge of the hitbox, even on the fastest levels.
@@ -369,11 +384,21 @@ class Game {
         this.next += lv.gap + 9;
         continue;
       }
-      // Give each courier a clear approach and room to dodge on either side.
-      if (levelNumber >= 10 && z >= this.courierAt && z < lv.length - 36) {
+      // Keep ranged attacks apart even during a whistle sprint.
+      if (levelNumber >= 25 && z >= this.drunkAt && z >= this.nextThrower && z < lv.length - 50) {
+        const lane = Math.floor(R() * 3);
+        this.things.push(this.zombie(z, lane, 'drunk', 4, 4));
+        this.coinsAt(z, [lane]);
+        this.drunkAt = z + 245;
+        this.nextThrower = z + 65;
+        this.next += lv.gap + 22;
+        continue;
+      }
+      if (levelNumber >= 10 && z >= this.courierAt && z >= this.nextThrower && z < lv.length - 36) {
         const lane = Math.floor(R() * 3);
         this.things.push(this.zombie(z, lane, 'courier', 7, 2 + Math.floor(lv.index / 9)));
         this.coinsAt(z, [lane]);
+        this.nextThrower = z + 65;
         this.courierAt = z + 190 + R() * 90;
         this.next += lv.gap + 22;
         continue;

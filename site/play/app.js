@@ -56,6 +56,10 @@ $('routes').onclick = (event) => {
   $('levels').scrollTop = 0;
 };
 function renderMenu() {
+  const winter = area === 'snow';
+  document.body.classList.toggle('winter', winter);
+  const portrait = winter ? 'art/snowFace.webp?v=64' : 'art/zombie.webp?v=75';
+  if ($('monster').getAttribute('src') !== portrait) $('monster').src = portrait;
   const { levels } = routes[area];
   const { best, unlocked } = progress(area);
   $('routes').innerHTML = Object.entries(routes).map(([id, route]) =>
@@ -505,7 +509,7 @@ function loop(n) {
     if (a !== game.lastShot) sound('shot');
     if (b !== game.coins) sound('coin');
     const g = game;
-    if (g.state === 'dead' && g.endT < 0.8) scream(g.endT, W, H, g.killer);
+    if (g.state === 'dead' && g.endT < 0.8) scream(g.endT, W, H, g.killer, g.lv.area);
     else world(g, W, H);
     $('g-coins').textContent = g.coins;
     $('baru').style.width = (g.state === 'win' ? 1 : cl(g.dist / g.lv.length)) * 100 + '%';

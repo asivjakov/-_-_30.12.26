@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'snowFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -234,6 +234,7 @@ const gaits = {
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
   fat: { sheet: 'heavy', columns: 8, order: frames64 },
   hero: { sheet: 'hero', columns: 8, order: frames64 },
+  snowWalker: { sheet: 'snowWalker', columns: 4, feet: [.99,.99,.99,.95,.99,.99,.99,.99], order: [0,1,2,3,4,5,6,7] },
   walker: { sheet: 'walker', columns: 8, order: frames64 },
   runner: { sheet: 'dash', columns: 8, order: frames64 },
   babka: { sheet: 'granny', columns: 8, order: frames64 },
@@ -254,7 +255,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.snowWalker || gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h * (gait.feet?.[index] ?? 1),
     width,
     h,
@@ -347,10 +348,14 @@ function drawSkier(th, t, h) {
     drawPose(gaits.skier, frame, h, h * .75);
   }
 }
-function drawEnemy(th, t, h, width, shot) {
+function enemyGait(type, location) {
+  if (type === 'walker' && location === 'snow') return gaits.snowWalker;
+  return type === 'courier' ? gaits.runner : gaits[type];
+}
+function drawEnemy(th, t, h, width, shot, location) {
   if (th.type === 'skier') return drawSkier(th, t, h);
   if (th.type === 'sled') return drawSled(th, t, h * .74);
-  const gait = th.type === 'courier' ? gaits.runner : gaits[th.type],
+  const gait = enemyGait(th.type, location),
     death = cl(th.dieT / 0.5);
   const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
   const index = th.type === 'bear'
@@ -389,6 +394,11 @@ function drawEnemy(th, t, h, width, shot) {
     ctx.rotate(-0.45 + lift);
     ctx.drawImage(vodka, -h * 0.055, -h * 0.26, h * 0.11, h * 0.33);
     ctx.restore();
+  }
+  if (gait === gaits.snowWalker) {
+    // Both rows lead with the same boot. Mirror the second half of the stride.
+    if (index >= 4) ctx.scale(-1, 1);
+    width = h * .5;
   }
   drawPose(gait, index, h, width);
   if (th.type === 'frost' && !th.thrown) {
@@ -997,7 +1007,7 @@ function world(g) {
       drawSideKick(frame, 0, 0, unit * d * (1 + .19 * (z-PZ)/9), -Math.sign(th.x));
     } else {
       const h = unit * d * (th.type === 'bear' ? 1 : th.fat ? 1.5 : 1.19);
-      drawEnemy(th, g.t + g.extraStride, h, th.type === 'bear' ? h : th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery);
+      drawEnemy(th, g.t + g.extraStride, h, th.type === 'bear' ? h : th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery, location);
     }
     ctx.restore();
   }
@@ -1248,7 +1258,7 @@ function drawCracker(size, t) {
   disc(.1, -.72, .09, .09, '#fff');
   ctx.restore();
 }
-function scream(t, w, h, killer) {
+function scream(t, w, h, killer, location) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
@@ -1324,7 +1334,8 @@ function scream(t, w, h, killer) {
     ctx.drawImage(img, 1, 1, cw - 2, chh - 2, (w - size) / 2 + shake, h * 0.07, size, size);
     return;
   }
-  const img = (killer === 'babka' && art.babka) || (killer === 'runner' && art.sprinter) || art.zombie,
+  const img = (killer === 'walker' && location === 'snow' && art.snowFace) ||
+      (killer === 'babka' && art.babka) || (killer === 'runner' && art.sprinter) || art.zombie,
     width = w * (1.55 + t * 0.8);
   ctx.drawImage(img, (w - width) / 2 + shake, 0, width, width * 1.5);
 }

@@ -332,13 +332,16 @@ body {
   display: grid;
   place-items: center;
 }
+body.winter {
+  --menu-bg: url(art/snowMenu.webp);
+}
 body:before {
   content: '';
   position: fixed;
   inset: -30px;
   background:
     linear-gradient(#05090c88, #030608c9),
-    url(art/alley.webp) center 48% / cover;
+    var(--menu-bg, url(art/alley.webp)) center 48% / cover;
   filter: blur(19px);
 }
 #stage {
@@ -347,7 +350,7 @@ body:before {
   isolation: isolate;
   position: relative;
   overflow: hidden;
-  background: #070a0c url(art/alley.webp) center/100% 100%;
+  background: #070a0c var(--menu-bg, url(art/alley.webp)) center/100% 100%;
   box-shadow: 0 0 70px #000;
   container-type: size;
 }

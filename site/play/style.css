@@ -1462,7 +1462,7 @@ hr {
   aspect-ratio: 2 / 3;
   transform-origin: 50% 80%;
   mask-image: linear-gradient(black 58%, #000b 76%, transparent 94%);
-  animation: shiver 4.2s ease-in-out infinite;
+  animation: winterBreath 5s ease-in-out infinite;
   pointer-events: none;
 }
 [data-theme="snow"] #monster {
@@ -1495,13 +1495,9 @@ hr {
   mask-image: linear-gradient(transparent 6%, black 27%, black 62%, transparent 76%);
 }
 @keyframes icePulse { from { opacity: .48; } to { opacity: 1; } }
-@keyframes shiver {
-  0%, 100% { transform: scale(.965); }
-  36% { transform: translateY(-1%); }
-  38%, 42% { transform: translate(-.5%, -.9%) rotate(-.35deg); }
-  40%, 44% { transform: translate(.4%, -.8%) rotate(.3deg); }
-  68% { transform: scale(.96); }
-  76% { transform: scale(1.035); }
+@keyframes winterBreath {
+  0%, 100% { transform: scale(.995); }
+  50% { transform: scale(1.005); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-theme="snow"] #lunge, [data-theme="snow"] #lunge::after { animation: none; }

@@ -85,12 +85,15 @@ function show(s) {
     loot: 'loot',
     arm: 'armory',
     game: 'game',
+    ach: 'ach',
   })) {
     $(id).hidden = s !== key;
   }
   $('stage').classList.toggle('running', s === 'game');
   wind();
   renderCans();
+  celebrate(gainXP());
+  if (s === 'ach') renderAch();
   if (s === 'menu' || s === 'levels') renderMenu();
   if (s === 'levels') $('levels').scrollTop = 0;
   if (s === 'menu' && dailyCheck()) return;
@@ -120,6 +123,7 @@ menu.addEventListener('pointerup', e => {
   const next = routeOrder[routeOrder.indexOf(area) - Math.sign(dx)];
   if (!next) return;
   area = next;
+  askedArea = false;
   renderMenu();
   if (!reducedMotion.matches) {
     (area === 'snow' ? $('lunge') : $('monster')).animate([{opacity: .3, translate: (-Math.sign(dx)*30)+'px 0'}, {opacity: 1, translate: '0 0'}], {duration: 210, easing: 'ease-out'});
@@ -127,8 +131,9 @@ menu.addEventListener('pointerup', e => {
 });
 $('routes').onclick = (event) => {
   const button = event.target.closest('button[data-area]');
-  if (!button || areaLock(button.dataset.area)) return;
+  if (!button) return;
   area = button.dataset.area;
+  askedArea = false;
   renderMenu();
   $('levels').scrollTop = 0;
 };
@@ -141,7 +146,7 @@ function renderMenu() {
   const { best, unlocked } = progress(area);
   $('routes').innerHTML = Object.entries(routes).map(([id, route]) => {
     const locked = areaLock(id);
-    return `<button data-area="${id}" ${locked ? 'disabled' : ''} aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp${id === "snow" ? "?v=80" : ""})">${locked ? lock : ''}${route.title}<small>${locked ? `${routes[locked.from].title}: ${locked.done}/${locked.need}` : `${passed(id)} / ${route.levels.length}`}</small></button>`;
+    return `<button data-area="${id}" class="${locked ? 'closed' : ''}" aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp${id === "snow" ? "?v=80" : ""})">${locked ? lock : ''}${route.title}<small>${locked ? `Уровень ${locked.level}` : `${passed(id)} / ${route.levels.length}`}</small></button>`;
   }).join('');
   const n = Math.min(unlocked, levels.length);
   $('number').textContent =
@@ -153,12 +158,101 @@ function renderMenu() {
   $('sound').setAttribute('aria-pressed', String(SV.sound));
   const gate = areaLock(area);
   $('run').disabled = !ready || !!gate;
-  $('run').textContent = gate ? '🔒 ' + routes[gate.from].title + ' · ' + gate.done + '/' + gate.need
+  $('run').textContent = gate ? '🔒 Нужен уровень ' + gate.level
     : ready ? '▶  БЕЖАТЬ' : 'ЗАГРУЗКА…';
+  $('rank').innerHTML = rankBar();
+  renderUnlock(gate);
   $('lv').innerHTML = levels.map((l, i) => {
     const done = best[i] != null;
     return `<button data-i="${i}" ${ready && !gate && i < unlocked ? '' : 'disabled'} class="${done ? 'done' : ''}"><b>${String(i + 1).padStart(2, '0')}</b>${l.name}${done ? `<small>★ ${best[i]}</small>` : ''}</button>`;
   }).join('');
+}
+// Открыть локацию за тушёнку: первое нажатие спрашивает, второе покупает. Не хватает банок — в магазин
+let askedArea = false;
+const unlockButtons = document.querySelectorAll('.unlock');
+function renderUnlock(gate) {
+  for (const button of unlockButtons) {
+    button.hidden = !gate;
+    if (gate) button.innerHTML = askedArea ? 'Точно открыть?' : `Открыть сейчас · ${can} ${gate.cans}`;
+  }
+}
+for (const button of unlockButtons)
+  button.onclick = () => {
+    const gate = areaLock(area);
+    if (!gate) return;
+    if (SV.cans < gate.cans) {
+      openShop('chests');
+      renderShop(`Нужно ${gate.cans} банок, есть ${SV.cans}`);
+      $('packs').scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (!askedArea) {
+      askedArea = true;
+      renderUnlock(gate);
+      return;
+    }
+    askedArea = false;
+    if (!openArea(area)) return;
+    sound('coin');
+    vib(40);
+    toast('Локация открыта', routes[area].title);
+    renderCans();
+    renderMenu();
+  };
+
+/* ---------- уровень и достижения ---------- */
+const rankBar = (r = rank()) =>
+  `<b>УР. ${r.level}</b><span class="xp"><u style="width:${(r.have / r.need) * 100}%"></u></span><i>${r.have} / ${r.need}</i>`;
+const medal = '<svg class="medal" aria-hidden="true"><use href="#i-medal" /></svg>';
+function renderAch() {
+  $('ach-count').textContent = `${SV.ach.length} / ${ACH.length}`;
+  const r = rank(),
+    soon = [
+      ...WEAP.filter((w) => weaponLocked(w.id)).map((w) => [WEAPON_LEVEL[w.id], w.name]),
+      ...Object.keys(routes).filter(areaLock).map((id) => [AREA_LEVEL[id], routes[id].title]),
+    ].sort((a, b) => a[0] - b[0])[0];
+  $('ach-rank').innerHTML =
+    `<div class="rank">${rankBar(r)}</div><p>${soon ? `На уровне ${soon[0]} откроется: ${soon[1]}` : 'Всё оружие и локации открыты'}</p>`;
+  // Сначала самые близкие к выполнению, полученные внизу
+  const list = ACH.map((a) => ({ ...a, done: SV.ach.includes(a.id), now: Math.min(a.goal, a.value()) }));
+  list.sort((a, b) => a.done - b.done || b.now / b.goal - a.now / a.goal);
+  $('ach-list').innerHTML = list
+    .map(
+      (a) => `<div class="ach ${a.done ? 'done' : ''}">${medal}<div><b>${a.name}</b><span>${a.text}</span>
+ ${a.done ? '' : `<span class="xp"><u style="width:${(a.now / a.goal) * 100}%"></u></span>`}</div>
+ <em>${a.done ? 'есть' : `+${a.xp}`}<small>${a.done ? '' : `${a.now} / ${a.goal}`}</small></em></div>`,
+    )
+    .join('');
+}
+$('rank').onclick = () => {
+  show('ach');
+  $('ach').scrollTop = 0;
+};
+// Всплывающие сообщения по очереди, поверх любого экрана
+const toastQueue = [];
+let toasting = false;
+function toast(title, text) {
+  toastQueue.push([title, text]);
+  if (!toasting) nextToast();
+}
+function nextToast() {
+  const next = toastQueue.shift();
+  toasting = !!next;
+  if (!next) return;
+  const el = document.createElement('div');
+  el.innerHTML = `${medal}<span><small>${next[0]}</small>${next[1]}</span>`;
+  $('toasts').replaceChildren(el);
+  setTimeout(() => {
+    el.remove();
+    nextToast();
+  }, 2600);
+}
+function celebrate({ earned, level, areas, weapons }) {
+  for (const a of earned) toast(`Достижение · +${a.xp} опыта`, a.name);
+  if (!level) return;
+  toast('Новый уровень', 'Уровень ' + level);
+  for (const w of weapons) toast('Можно купить', w.name);
+  for (const id of areas) toast('Открыта локация', routes[id].title);
 }
 $('run').onclick = () => start(Math.min(progress(area).unlocked, routes[area].levels.length) - 1);
 $('sound').onclick = () => {
@@ -260,6 +354,7 @@ $('mods').onclick = (e) => {
   if (!button || button.disabled) return;
   const key = button.dataset.upgrade;
   if (!buyUpgrade(aw.id, key)) return;
+  celebrate(gainXP());
   sound('coin');
   vib(35);
   renderArm();
@@ -286,25 +381,33 @@ function renderArm() {
   ]
     .map(([label, value]) => `<div><b>${value}</b>${label}</div>`)
     .join('');
-  const wb = $('wbuy');
+  const wb = $('wbuy'),
+    shut = weaponLocked(aw.id);
   wb.textContent = eq
     ? 'В руках'
     : own
       ? 'Взять в руки'
+      : shut
+        ? `Откроется на уровне ${WEAPON_LEVEL[aw.id]}`
       : SV.coins >= aw.price
         ? `Купить за ${aw.price}`
         : `Нужно ${aw.price} монет`;
-  wb.disabled = eq || (!own && SV.coins < aw.price);
+  wb.disabled = eq || (!own && (shut || SV.coins < aw.price));
   wb.className = 'btn' + (own ? '' : ' main');
   const sb = $('sbuy');
   $('skin-note').textContent = ownS ? '' : 'Выпадает только из сундуков: ' + chestsWith(as.rarity.id).join(', ');
   sb.textContent = !own ? 'Сначала купи оружие' : wear ? 'Надет' : ownS ? 'Надеть скин' : 'К сундукам';
   sb.disabled = !own || wear;
   sb.className = 'btn' + (ownS ? '' : ' main');
-  $('wlist').innerHTML = WEAP.map(
-    (w, i) =>
-      `<button class="card ${w.id === aw.id ? 'sel' : ''}" data-w="${i}"><canvas></canvas><b>${w.name}</b><em class="${SV.weapons.includes(w.id) ? 'own' : ''}">${SV.weapons.includes(w.id) ? (SV.weapon === w.id ? 'в руках' : 'куплено') : w.price + ' монет'}</em></button>`,
-  ).join('');
+  // На витрине по порядку открытия
+  const shelf = [...WEAP].sort((a, b) => WEAPON_LEVEL[a.id] - WEAPON_LEVEL[b.id]);
+  $('wlist').innerHTML = shelf
+    .map((w) => {
+      const has = SV.weapons.includes(w.id),
+        closed = weaponLocked(w.id);
+      return `<button class="card ${w.id === aw.id ? 'sel' : ''} ${closed ? 'locked' : ''}" data-w="${WEAP.indexOf(w)}"><canvas></canvas>${closed ? lock : ''}<b>${w.name}</b><em class="${has ? 'own' : ''}">${has ? (SV.weapon === w.id ? 'в руках' : 'куплено') : closed ? 'уровень ' + WEAPON_LEVEL[w.id] : w.price + ' монет'}</em></button>`;
+    })
+    .join('');
   $('slist').innerHTML = SKINS.map((s, i) => {
     const has = skinsOf(aw.id).includes(s.id);
     return `<button class="card ${s.rarity.id} ${s.id === as.id ? 'sel' : ''} ${has ? '' : 'locked'}" data-s="${i}"><canvas></canvas>${has ? '' : lock}<b>${s.name}</b><span class="rarity">${s.rarity.name}</span><em>${skinOf(aw.id) === s.id ? 'надет' : has ? 'получен' : 'из сундука'}</em></button>`;
@@ -316,7 +419,7 @@ function renderArm() {
     if (!$('weapons').hidden)
       $('wlist')
         .querySelectorAll('canvas')
-        .forEach((c, i) => gunCanvas(c, WEAP[i], sById(skinOf(WEAP[i].id))));
+        .forEach((c, i) => gunCanvas(c, shelf[i], sById(skinOf(shelf[i].id))));
     if (!$('finishes').hidden)
       $('slist')
         .querySelectorAll('canvas')
@@ -338,14 +441,12 @@ $('slist').onclick = (e) => {
 };
 $('wbuy').onclick = () => {
   if (!SV.weapons.includes(aw.id)) {
-    if (SV.coins < aw.price) return;
-    SV.coins -= aw.price;
-    SV.weapons.push(aw.id);
-    SV.mags[aw.id] ??= START_MAGS;
+    if (!buyWeapon(aw.id)) return;
     vib(40);
   }
   SV.weapon = aw.id;
   save();
+  celebrate(gainXP());
   renderArm();
 };
 $('sbuy').onclick = () => {
@@ -446,14 +547,13 @@ function onEnd() {
   ended = true;
   const g = game;
   SV.coins += g.coins;
+  let first = false;
   if (g.state === 'win') {
     const i = g.lv.index;
     const record = progress(g.lv.area);
     record.unlocked = Math.max(record.unlocked, i + 2);
-    const first = record.best[i] == null,
-      closed = Object.keys(routes).filter(areaLock);
+    first = record.best[i] == null;
     if (first || g.coins > record.best[i]) record.best[i] = g.coins;
-    g.opens = closed.filter((id) => !areaLock(id)).map((id) => routes[id].title);
     // Сундук только за первое прохождение уровня
     g.chest = first;
     if (first) SV.chests.push(rollChest(g.lv.area ? LV.length : i));
@@ -462,6 +562,8 @@ function onEnd() {
     vib([60, 40, 120]);
     playScare(g.scare);
   }
+  g.gain = finishRun(g, first);
+  celebrate(g.gain);
   save();
   wind();
 }
@@ -741,10 +843,13 @@ function loop(n) {
             title,
             '#ffd98a',
             [
-              ...g.opens.map((name) => `<b class="opens">Открыта локация «${name}»</b>`),
+              ...g.gain.areas.map((id) => `<b class="opens">Открыта локация «${routes[id].title}»</b>`),
+              ...g.gain.weapons.map((w) => `<b class="opens">Можно купить: ${w.name}</b>`),
               `Убито зомби: ${g.kills}`,
               `Монет за уровень: ${g.coins}`,
               `Осталось обойм: ${magsOf(g.weapon.id)}`,
+              `<b class="opens">Опыт +${g.gain.xp}</b>`,
+              `<div class="rank">${rankBar()}</div>`,
             ],
             [
               ...(i < routes[area].levels.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
@@ -794,3 +899,4 @@ window.__z = {
   LV,
   world: (g) => world(g, W, H),
 };
+if (veteran) toast('Опыт за прошлые победы', 'Ваш уровень: ' + rank().level);

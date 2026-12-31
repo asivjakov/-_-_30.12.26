@@ -7,7 +7,7 @@
     <link rel="icon" href="art/zombie.webp?v=75" />
     <title>Не оглядывайся</title>
     <link rel="preload" href="art/RussoOne-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css?v=89" />
+    <link rel="stylesheet" href="style.css?v=90" />
   </head>
   <body>
     <svg hidden>
@@ -27,6 +27,12 @@
         <path d="M7.500 9.500h5c0 9-.8 15-3 21.500l-3.500-1.300c1.300-6 1.500-12 1.500-20.200z" fill="#a9b7ba" />
         <path d="M14.500 14h7M14 20h6.800M12.800 26h6.200" stroke="#2a3437" stroke-width="1.800" />
         <path d="M4 7h20v3H4z" fill="#8b9a9e" stroke="#0f1618" stroke-width="1.400" />
+      </symbol>
+      <symbol id="i-medal" viewBox="0 0 32 38">
+        <path d="M8 1h7l3 13-5 3zM24 1h-7l-3 13 5 3z" fill="#a3241c" stroke="#160807" stroke-width="1.400" />
+        <circle cx="16" cy="25" r="11" fill="var(--medal, #59666a)" stroke="#12191b" stroke-width="1.800" />
+        <circle cx="16" cy="25" r="8" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.200" />
+        <path d="m16 18.500 2 4.200 4.600.6-3.400 3.200.9 4.600-4.100-2.300-4.100 2.300.9-4.600-3.400-3.200 4.600-.6z" fill="#fff6d8" />
       </symbol>
       <symbol id="i-lock" viewBox="0 0 32 38">
         <path d="M8.500 18v-6a7.500 7.500 0 0 1 15 0v6" fill="none" stroke="#20282b" stroke-width="7" />
@@ -54,6 +60,7 @@
             </svg>
           </button>
         </header>
+        <button id="rank" aria-label="Уровень и достижения"></button>
         <div id="title">
           <small>ЗОНА &nbsp; / &nbsp; 30</small>
           <h1>НЕ ОГЛЯДЫВАЙСЯ</h1>
@@ -67,6 +74,7 @@
           <small id="number"></small>
           <h2 id="place"></h2>
           <button class="btn main" id="run" disabled>ЗАГРУЗКА…</button>
+          <button class="btn unlock" hidden></button>
           <div class="pair">
             <button class="btn" id="levels-btn">Уровни</button
             ><button class="btn" id="arm-btn">Магазин</button>
@@ -79,7 +87,18 @@
           <h2>УРОВНИ</h2>
           <div class="money"><span class="coins" id="l-coins"></span><button class="cans-btn" aria-label="Банки тушёнки"><svg class="can"><use href="#i-can" /></svg><span>0</span><i>+</i></button></div>
         </header>
-        <nav id="routes" aria-label="Локации"></nav><div id="lv"></div>
+        <nav id="routes" aria-label="Локации"></nav>
+        <button class="btn unlock" hidden></button>
+        <div id="lv"></div>
+      </section>
+      <section class="scr" id="ach" hidden>
+        <header>
+          <button class="round home" aria-label="Назад">←</button>
+          <h2>ДОСТИЖЕНИЯ</h2>
+          <span id="ach-count"></span>
+        </header>
+        <div id="ach-rank"></div>
+        <div id="ach-list"></div>
       </section>
       <section class="scr" id="loot" hidden>
         <header>
@@ -180,13 +199,15 @@
         <span id="clip-left"></span>
         <button id="clip-close" aria-label="Закрыть без награды">✕</button>
       </div>
+      <div id="toasts" role="status"></div>
       <aside hidden id="storage">Браузер блокирует сохранение прогресса</aside>
     </main>
-    <script src="engine.js?v=100"></script>
+    <script src="engine.js?v=101"></script>
+    <script src="xp.js?v=1"></script>
     <script src="guns.js"></script>
     <script src="scene.js?v=107"></script>
-    <script src="rewards.js?v=82"></script>
-    <script src="shop.js?v=76"></script>
-    <script src="app.js?v=105"></script>
+    <script src="rewards.js?v=83"></script>
+    <script src="shop.js?v=77"></script>
+    <script src="app.js?v=106"></script>
   </body>
 </html>

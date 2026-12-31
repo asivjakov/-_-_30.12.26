@@ -488,7 +488,7 @@ svg {
 }
 #title {
   position: absolute;
-  top: max(13%, 72px);
+  top: max(17%, 146px);
   width: 100%;
   left: 0;
   z-index: 1;
@@ -1548,3 +1548,64 @@ hr {
 #routes button:disabled small { font-size: 10px; white-space: nowrap; letter-spacing: 0; text-transform: none; color: #d9b36a; }
 #routes .lock { --rar: #ffb52e; left: auto; right: -5px; top: -9px; width: 17px; height: 20px; margin: 0; }
 .opens { color: #ffd98a; font-weight: 400; }
+/* Уровень игрока и достижения */
+#rank, .rank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+#rank { position: relative; z-index: 2; flex: none; width: 100%; margin-top: 8px; padding: 7px 11px; border-radius: 9px; background: #000a; border: 1px solid #fff2; }
+#rank b, .rank b { font-weight: 400; color: #ffd98a; white-space: nowrap; }
+#rank i, .rank i { font-style: normal; color: #b9c4c6; white-space: nowrap; font-size: 11px; }
+#rank::after { content: '›'; font-size: 17px; line-height: 10px; color: #b9c4c6; }
+#panel .rank { width: 70cqw; margin: 8px auto 0; }
+.xp { flex: 1; display: block; height: 7px; border-radius: 4px; background: #ffffff24; overflow: hidden; }
+.xp u { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #d8842a, #ffd45e); }
+.unlock { margin-top: 10px; border-color: #d9a43f; color: #ffd98a; }
+#levels .unlock { margin: 0 0 16px; }
+#routes .closed { color: #9aa5a8; background-blend-mode: luminosity; background-color: #0a0f11; }
+#routes .closed small { font-size: 10px; letter-spacing: 0; text-transform: none; white-space: nowrap; color: #d9b36a; }
+#arm #wlist .card { position: relative; }
+#arm #wlist .locked canvas { opacity: 0.4; filter: saturate(0.5); }
+#arm #wlist .lock { --rar: #ffb52e; }
+#ach { padding-top: 0; }
+#ach header { position: sticky; top: 0; z-index: 2; padding: max(16px, env(safe-area-inset-top)) 0 10px; background: #080e11; }
+#ach-rank { padding: 10px 12px; border-radius: 9px; background: #161e22; }
+#ach-rank p { margin: 8px 0 0; font-size: 13px; color: var(--dim); }
+#ach-list { display: grid; gap: 7px; margin-top: 10px; }
+.ach { display: flex; align-items: center; gap: 10px; padding: 9px 10px; text-align: left; border-radius: 9px; background: #141b1f; border: 1px solid #ffffff14; }
+.ach div { flex: 1; min-width: 0; }
+.ach b { display: block; font-weight: 400; font-size: 14px; color: var(--ink); }
+.ach div > span:not(.xp) { display: block; font-size: 12px; line-height: 1.3; color: var(--dim); }
+.ach .xp { height: 4px; margin-top: 6px; }
+.ach em { flex: none; min-width: 48px; text-align: right; font-style: normal; font-size: 14px; color: #ffd98a; }
+.ach em small { display: block; font-size: 10.5px; letter-spacing: 0; color: var(--dim); }
+.ach.done { background: #1d2a24; border-color: #d9a43f55; }
+.medal { flex: none; width: 28px; height: 34px; }
+.ach.done .medal, #toasts .medal { --medal: #d9992b; }
+.ach:not(.done) .medal { opacity: 0.55; filter: saturate(0.3); }
+#toasts { position: absolute; z-index: 7; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); display: grid; justify-items: center; pointer-events: none; }
+#toasts div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 88%;
+  padding: 8px 16px 8px 10px;
+  border-radius: 11px;
+  background: #161e22f2;
+  border: 1px solid #d9a43f;
+  box-shadow: 0 5px 24px #000b;
+  text-align: left;
+  font-size: 15px;
+  color: var(--ink);
+  animation: toast 2.6s both;
+}
+#toasts small { display: block; font-size: 11px; letter-spacing: 0; text-transform: none; color: #ffd98a; }
+@keyframes toast {
+  0% { transform: translateY(-80px); opacity: 0; }
+  9%, 88% { transform: none; opacity: 1; }
+  100% { transform: translateY(-24px); opacity: 0; }
+}
+#ach-count { min-width: 44px; text-align: right; font-size: 15px; color: #ffd98a; white-space: nowrap; }

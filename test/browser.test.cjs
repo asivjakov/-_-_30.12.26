@@ -11,7 +11,7 @@ function model(saved = {}) {
     setInterval: () => {},
     navigator: {},
   });
-  for (const file of ['engine.js', 'rewards.js', 'shop.js']) {
+  for (const file of ['engine.js', 'xp.js', 'rewards.js', 'shop.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   }
   return { run: (src) => vm.runInContext(src, scope), load: () => JSON.parse(state) };
@@ -44,6 +44,10 @@ test('Legacy save survives daily claims, missed days and reloads', () => {
     chests: Array(9).fill('common'),
     legend: false,
     sound: true,
+    xp: 410,
+    ach: ['first', 'gun', 'gold'],
+    stat: {},
+    opened: {},
   });
   assert.equal(m.run('claim(6)'), false);
   m.run('claim(8);claim(9);claim(11)');
@@ -974,18 +978,6 @@ test('Pyro joins a complete winter wave without changing its rolls or blocking a
   }
 });
 
-test('The next location opens after 20 different levels of the previous one', () => {
-  const wins = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, 1]));
-  const locked = (saved) => JSON.parse(model(saved).run('JSON.stringify(Object.keys(routes).filter(areaLock))'));
-  assert.deepEqual(locked({}), ['snow', 'forest']);
-  assert.deepEqual(locked({ best: wins(19) }), ['snow', 'forest']);
-  assert.deepEqual(locked({ best: wins(20) }), ['forest']);
-  assert.deepEqual(locked({ best: wins(30), routes: { snow: { unlocked: 20, best: wins(19) } } }), ['forest']);
-  assert.deepEqual(locked({ best: wins(20), routes: { snow: { unlocked: 21, best: wins(20) } } }), []);
-  // уже начатая локация не закрывается
-  assert.deepEqual(locked({ routes: { forest: { unlocked: 2, best: wins(1) } } }), ['snow']);
-});
-
 test('Scares distinguish every enemy, seasonal walker, super granny and projectile', () => {
   const {run}=model();
   const ids = run(`function onEnd() {}
@@ -1047,4 +1039,87 @@ test('Hunter hits the closest intervening enemy first and stuns an exposed playe
   assert.ok(run(`g.things=[h];g.shootHunter(h);g.move(1);g.shoot();
     g.stunUntil===1 && g.lane===1 && g.lastShot<0 && !g.usePower('shield')`));
   assert.ok(run("g.t=1;g.move(1);g.shoot();g.lane===2 && g.lastShot===1 && g.usePower('shield')"));
+});
+test('The first clear pays full XP, repeats pay about 5% and each level needs more', () => {
+  const m = model();
+  assert.equal(m.run('SV.xp'), 0);
+  for (const area of ['alley', 'snow', 'forest'])
+    for (const i of [0, 10, 29]) {
+      const full = m.run(`levelXP('${area}',${i},true)`),
+        again = m.run(`levelXP('${area}',${i},false)`);
+      assert.ok(Math.abs(again / full - 0.05) < 0.01, area + i);
+    }
+  let last = 0;
+  for (let n = 1; n < 60; n++) {
+    const need = m.run(`nextXP(${n})`);
+    assert.ok(need > last);
+    last = need;
+  }
+  assert.equal(m.run('rank(109).level'), 1);
+  assert.equal(m.run('rank(110).level'), 2);
+});
+test('Only a win gives level XP and a run feeds the achievements', () => {
+  const m = model();
+  m.run(`const run=(state,first)=>finishRun({state,tally:{cop:2},kills:2,dist:400,coins:9,lastShot:-9,ammo:4,weapon:WEAP[0],lv:LV[0]},first)`);
+  assert.equal(m.run(`run('dead',false).xp`), 0);
+  assert.equal(m.run('SV.xp'), 0);
+  m.run('SV.best[0]=9');
+  const gain = m.run(`run('win',true)`);
+  assert.equal(gain.xp, 60);
+  assert.deepEqual([...gain.earned].map((a) => a.id), ['first', 'peace']);
+  assert.equal(m.run('SV.xp'), 200);
+  assert.equal(gain.level, 2);
+  assert.equal(m.run(`run('win',false).xp`), 3);
+  assert.equal(m.run('SV.xp'), 203);
+  assert.equal(m.run('SV.stat.kill.cop'), 6);
+});
+test('Achievements are unique and each can be reached', () => {
+  const m = model();
+  assert.equal(m.run('new Set(ACH.map(a=>a.id)).size'), m.run('ACH.length'));
+  assert.equal(m.run('ACH.filter(a=>a.value()>=a.goal).length'), 0);
+});
+test('Weapons need the player level first and coins second', () => {
+  const m = model({ coins: 99999, xp: 0 });
+  for (const [id, level] of Object.entries({ sawn: 3, smg: 6, flare: 9, rifle: 12 })) {
+    const need = m.run(`{let s=0;for(let n=1;n<${level};n++)s+=nextXP(n);s}`);
+    m.run('SV.xp=' + (need - 1));
+    assert.equal(m.run(`buyWeapon('${id}')`), false, id);
+    m.run('SV.xp=' + need);
+    assert.equal(m.run(`buyWeapon('${id}')`), true, id);
+  }
+  m.run("SV.coins=0;SV.weapons=['pistol'];");
+  assert.equal(m.run("buyWeapon('sawn')"), false);
+  assert.equal(m.run("SV.mags.sawn"), 20);
+});
+test('Locations open by player level or for cans at any time', () => {
+  const m = model({ cans: 260, xp: 0 });
+  assert.equal(m.run("areaLock('alley')"), null);
+  assert.ok(m.run("areaLock('snow')") && m.run("areaLock('forest')"));
+  assert.equal(m.run("openArea('forest')"), true);
+  assert.equal(m.load().cans, 110);
+  assert.equal(m.run("areaLock('forest')"), null);
+  assert.equal(m.run("openArea('snow')"), true);
+  assert.equal(m.run("openArea('snow')"), false);
+  assert.equal(m.load().cans, 10);
+  const poor = model({ cans: 99, xp: 0 });
+  assert.equal(poor.run("openArea('snow')"), false);
+  assert.equal(poor.load().cans ?? 99, 99);
+  const cleared = (n, area) => {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += poor.run(`levelXP('${area}',${i},true)`);
+    return s;
+  };
+  // Одного прохождения без достижений чуть не хватает, с обычным набором хватает
+  assert.ok(poor.run(`rank(${cleared(17, 'alley') + 550}).level`) >= 10);
+  assert.ok(poor.run(`rank(${cleared(12, 'alley') + 550}).level`) < 11);
+  assert.ok(poor.run(`rank(${cleared(30, 'alley') + 960}).level`) < 20);
+  assert.ok(poor.run(`rank(${cleared(30, 'alley') + cleared(15, 'snow') + 960}).level`) >= 20);
+});
+test('An old save gets XP for cleared levels and keeps its open locations', () => {
+  const best = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i, 5]));
+  const m = model({ best, unlocked: 21 });
+  assert.ok(m.run('SV.xp') >= 3100);
+  assert.equal(m.run("areaLock('snow')"), null);
+  const again = model(m.load());
+  assert.equal(again.run('SV.xp'), m.run('SV.xp'));
 });

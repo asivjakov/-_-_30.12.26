@@ -86,6 +86,7 @@ function differentPowers(counts) {
 function drawPrize() {
   const type = SV.chests.pop();
   if (!type) return null;
+  SV.stat.chests = (SV.stat.chests ?? 0) + 1;
   const roll = Math.floor(Math.random() * 100);
   const skinPct = Math.round(CHESTS[type].skin * 100);
   if (roll < skinPct) {

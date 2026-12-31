@@ -109,6 +109,10 @@ let SV = {
   claim: -1,
   streak: 0,
   sound: true,
+  xp: null, // опыт, null — сохранение до появления опыта
+  ach: [], // id полученных достижений
+  stat: {}, // счётчики для достижений
+  opened: {}, // локации, открытые за тушёнку
 };
 try {
   Object.assign(SV, JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(MAIN_KEY) || '{}'));
@@ -239,6 +243,7 @@ class Game {
       lane: 1,
       coins: 0,
       kills: 0,
+      tally: {}, // убитые по типам
       state: 'run',
       things: [],
       encounters: lv.area === 'forest' ? forestEncounters(lv.index+1) : [],
@@ -286,6 +291,7 @@ class Game {
     if (this.t < this.stunUntil || this.demo || this.state !== 'run' || !powerIds.includes(id) ||
         charges(id) < 1 || this.powerWait(id) > 0) return false;
     SV.powers[id]--;
+    SV.stat.powers = (SV.stat.powers ?? 0) + 1;
     save();
     this.until[id] = this.t + powers[id].seconds;
     // Interrupt aiming, but projectiles already in flight remain dangerous.
@@ -319,6 +325,7 @@ class Game {
     enemy.dieT = 0;
     if (!credited) return;
     this.kills++;
+    this.tally[enemy.type] = (this.tally[enemy.type] ?? 0) + 1;
     this.coins++;
   }
   move(d) {
@@ -935,16 +942,4 @@ function progress(area) {
   if (!area || area === 'alley') return SV;
   SV.routes ??= {};
   return SV.routes[area] ??= { unlocked: 1, best: {} };
-}
-// Следующая локация открывается после 20 разных уровней предыдущей (или всех, если их меньше).
-// Порядок локаций как в routes. Где уровни уже пройдены, остаётся открыто: старые сохранения
-const AREA_GATE = 20;
-const passed = (id) => Object.keys(progress(id).best).length;
-function areaLock(id) {
-  const ids = Object.keys(routes),
-    from = ids[ids.indexOf(id) - 1];
-  if (!from || passed(id)) return null;
-  const need = Math.min(AREA_GATE, routes[from].levels.length),
-    done = passed(from);
-  return done < need ? { from, done, need } : null;
 }

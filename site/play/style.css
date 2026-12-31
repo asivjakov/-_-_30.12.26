@@ -332,6 +332,7 @@ body {
   display: grid;
   place-items: center;
 }
+body[data-theme="ward"] { --menu-bg: url(art/ward.jpg); }
 body[data-theme="forest"] {
   --menu-bg: url(art/forestMenu.webp);
 }
@@ -1222,7 +1223,7 @@ hr {
 
 #routes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 12px 0 18px;
 }

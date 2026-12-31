@@ -30,8 +30,8 @@ function prepareScares(area) {
     ? ['frost','sled','skier','bigfoot','bear','pyro','firework','cracker','maiden','janitor']
     : area === 'forest' ? ['runner','yaga','hunter','cannibal','wolf','werewolf','leshy','vagrant']
     : ['runner','babka','fat'];
-  if (area === 'alley') clips.push('courier','pack','cop');
-  if (area === 'alley' || area === 'snow') clips.push('superBabka','drunk');
+  if (area === 'alley' || area === 'ward') clips.push('courier','pack','cop');
+  if (area !== 'forest') clips.push('superBabka','drunk');
   for (const id of [scareName('walker', area), ...clips]) {
     if (scareClips.has(id)) continue;
     scareClips.set(id, null);
@@ -146,7 +146,7 @@ function renderMenu() {
   const { best, unlocked } = progress(area);
   $('routes').innerHTML = Object.entries(routes).map(([id, route]) => {
     const locked = areaLock(id);
-    return `<button data-area="${id}" class="${locked ? 'closed' : ''}" aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp${id === "snow" ? "?v=80" : ""})">${locked ? lock : ''}${route.title}<small>${locked ? `Уровень ${locked.level}` : `${passed(id)} / ${route.levels.length}`}</small></button>`;
+    return `<button data-area="${id}" class="${locked ? 'closed' : ''}" aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(${route.image || "art/" + id + ".webp"}${id === "snow" ? "?v=80" : ""})">${locked ? lock : ''}${route.title}<small>${locked ? `Уровень ${locked.level}` : `${passed(id)} / ${route.levels.length}`}</small></button>`;
   }).join('');
   const n = Math.min(unlocked, levels.length);
   $('number').textContent =

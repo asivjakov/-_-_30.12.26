@@ -1,7 +1,7 @@
 'use strict';
 /* ================= ОПЫТ, УРОВНИ ИГРОКА, ДОСТИЖЕНИЯ ================= */
 // Опыт за первое прохождение: [основа, прибавка за номер уровня]
-const LEVEL_XP = { alley: [50, 10], snow: [80, 12], forest: [120, 15] };
+const LEVEL_XP = { alley: [50, 10], snow: [80, 12], forest: [120, 15], ward: [50, 10] };
 const REPEAT_XP = 0.05; // доля опыта за повторное прохождение
 const levelXP = (area, index, first) => {
   const [base, step] = LEVEL_XP[area || 'alley'],

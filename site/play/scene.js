@@ -24,7 +24,7 @@ async function loadArt() {
     loadGuns(),
     ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (smooth48.has(name) ? 109 : name === 'skierFace' ? 98 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = routes[name]?.image || 'art/' + name + '.webp?v=' + (smooth48.has(name) ? 109 : name === 'skierFace' ? 98 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -68,6 +68,34 @@ void main() {
     vec2 uv=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)/size;
     vec2 center=vec2(0.5,0.44);
     vec2 p=(uv-center)*vec2(.91,.97)+vec2(.025*lane,-bob);
+    if (horizon > 1.) {
+        // Inverse of xAt/yAt. One ray intersects the nearest of four planes.
+        // All four meet at the same depth, even when the camera changes lane.
+        vec2 ray=uv-center+vec2(.025*lane,-bob);
+        float eye=.05*lane;
+        float wallD=abs(ray.x)/(.50-sign(ray.x)*eye);
+        float vertical=ray.y<0. ? .34 : .37;
+        float d=max(.06,max(wallD,abs(ray.y)/vertical));
+        float worldZ=travel+6./d;
+        vec2 face=vec2((ray.x/d+eye)/.50,ray.y/d/vertical);
+        // Trace a rectangular ring on the reference. Mirror at the end of
+        // each section so the last and first texels always agree.
+        float phase=abs(mod(worldZ,20.)-10.);
+        float radius=.48/(1.+phase*.088);
+        vec2 st=vec2(.49,.53)+face*radius*vec2(1.,ray.y<0.?1.06:.93);
+        vec3 surface=texture2D(alley,st).rgb;
+        float beam=1.-smoothstep(.2,1.15,length(ray*vec2(1.2,1.7)));
+        surface*=mix(.88,1.65,beam)*(1.+.055*phase)*vec3(.94,1.,1.02);
+        surface*=1.-.33*smoothstep(.45,1.,-face.y);
+        // A red emergency fitting and its spill are anchored in world space.
+        float dz=abs(mod(worldZ+5.,20.)-10.);
+        float lamp=length(vec3(face.x*3.,(face.y+1.)*2.,dz*.72));
+        float bulb=(1.-smoothstep(.10,.13,abs(face.x)))*(1.-smoothstep(.14,.22,dz))*step(face.y,-.99);
+        surface+=vec3(1.,.09,.025)*(bulb+0.38/(1.+lamp*lamp*3.));
+        vec3 fog=vec3(.047,.063,.071);
+        gl_FragColor=vec4(mix(fog,surface,smoothstep(.085,.60,d)),1.);
+        return;
+    }
     if (horizon < 0.) {
         // Bleak post-apocalyptic winter road with dirty ash-grey snow and wide outer lanes.
         vec3 sky=texture2D(alley,vec2(uv.x,min(.94,uv.y*2.08))).rgb;
@@ -181,7 +209,7 @@ void main() {
     const backdrop = location === 'snow' ? winterSkies[level] : location;
     if (current !== backdrop) {
       gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[backdrop]);
-      gl.uniform1f(horizon, location === 'alley' ? 0 : location === 'snow' ? -1 : 0.415);
+      gl.uniform1f(horizon, location === 'alley' ? 0 : location === 'snow' ? -1 : location === 'ward' ? 2 : 0.415);
       current = backdrop;
     }
     gl.viewport(0, 0, yard.width, yard.height);
@@ -1014,6 +1042,38 @@ function drawStomp(x, y, d, u) {
   }
   ctx.restore();
 }
+// Canvas fallback. Draw nested rings far to near using the shader’s projection.
+// Source and destination edges share d, so no separate wall/ceiling scrolling.
+function drawWardFallback(travel, lane, bob) {
+  const img = art.ward, w = img.width, h = img.height;
+  const cx = W * (.5 - .025 * lane), cy = H * (.44 + bob);
+  const left = W * (.5 + .05 * lane), right = W - left;
+  const top = H * .34, bottom = H * .37;
+  const step = 1.4 / Math.max(top, bottom, left, right);
+  ctx.save();
+  ctx.fillStyle = '#0c1012';
+  ctx.fillRect(0, 0, W, H);
+  for (let d = .085; d < 1.6; d += step) {
+    const r = .48 / (1 + Math.abs((travel + 6 / d) % 20 - 10) * .088);
+    const sx = (.49 - r) * w, sy = (.53 - 1.06 * r) * h;
+    const sw = 2 * r * w, sh = 1.99 * r * h;
+    const x = cx - left * d, y = cy - top * d;
+    const dw = W * d, dh = (top + bottom) * d;
+    ctx.drawImage(img, sx, sy, sw, 1, x, y, dw, top * step + 1);
+    ctx.drawImage(img, sx, sy + sh - 1, sw, 1, x, y + dh - bottom * step - 1, dw, bottom * step + 1);
+    ctx.drawImage(img, sx, sy, 1, sh, x, y, left * step + 1, dh);
+    ctx.drawImage(img, sx + sw - 1, sy, 1, sh, x + dw - right * step - 1, y, right * step + 1, dh);
+  }
+  // Apply the distance haze once. Adjacent strips intentionally overlap.
+  ctx.translate(cx, cy);
+  ctx.scale(W * .50, H * .36);
+  const haze = ctx.createRadialGradient(0, 0, .13, 0, 0, .68);
+  haze.addColorStop(0, '#0c1012');
+  haze.addColorStop(1, '#0c101200');
+  ctx.fillStyle = haze;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
 function world(g) {
   const stomp = g.stomp ? cl((g.t - g.stomp.at) / .42) : 1;
   const shake = stomp < 1 && !reducedMotion.matches
@@ -1026,6 +1086,7 @@ function world(g) {
   const location = g.lv.area || 'alley';
   const travel = location === 'alley' ? g.dist * .38 : g.dist;
   if (drawYard) drawYard(travel, lane, bob, location, sceneOf(g));
+  else if (location === 'ward') drawWardFallback(travel, lane, bob);
   else if (location !== 'alley') drawRouteFallback(location, travel, lane, bob, sceneOf(g));
   else ctx.drawImage(art[location], -W * (0.05 + 0.03 * lane), H * (-0.05 + bob), W * 1.1, H * 1.1);
   const depth = (z) => 6 / (z - PZ + 6);
@@ -1233,12 +1294,13 @@ function world(g) {
   }
   ctx.beginPath();
   const rain = location === 'forest';
-  const windSpeed = g.lv.area ? 0.07 + sceneOf(g) * 0.03 : 0.016;
-  for (let i = 1; i <= (g.lv.area ? 76 + 16 * sceneOf(g) : 88); i++) {
+  const indoor = location === 'ward';
+  const windSpeed = indoor ? .008 : g.lv.area ? 0.07 + sceneOf(g) * 0.03 : 0.016;
+  for (let i = 1; i <= (indoor ? 20 : g.lv.area ? 76 + 16 * sceneOf(g) : 88); i++) {
     const f = ((i % 7) + 2) / 9,
       r = f * 1.5;
     const x = ((i * 0.618 + g.t * windSpeed + Math.sin(g.t + i) * 0.017) % 1) * W;
-    const y = ((i * 0.371 + g.t * (rain ? 1.3 : 0.15) * f) % 1) * H;
+    const y = ((i * 0.371 + g.t * (rain ? 1.3 : indoor ? .025 : 0.15) * f) % 1) * H;
     if (rain) {
       ctx.moveTo(x, y);
       ctx.lineTo(x + 2 * f, y + 18 * f);

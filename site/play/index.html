@@ -7,7 +7,7 @@
     <link rel="icon" href="art/zombie.webp?v=75" />
     <title>Не оглядывайся</title>
     <link rel="preload" href="art/RussoOne-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css?v=81" />
+    <link rel="stylesheet" href="style.css?v=82" />
   </head>
   <body>
     <svg hidden>
@@ -58,7 +58,11 @@
           <small>ЗОНА &nbsp; / &nbsp; 30</small>
           <h1>НЕ ОГЛЯДЫВАЙСЯ</h1>
         </div>
-        <img id="monster" src="art/zombie.webp?v=75" alt="" />
+        <canvas id="bonfire" width="160" height="240" aria-hidden="true"></canvas>
+        <div id="encounter">
+          <div id="lunge"><img id="monster" src="art/zombie.webp?v=75" alt="" /></div>
+        </div>
+        <canvas id="blizzard" aria-hidden="true"></canvas>
         <div id="actions">
           <small id="number"></small>
           <h2 id="place"></h2>
@@ -182,6 +186,6 @@
     <script src="scene.js?v=101"></script>
     <script src="rewards.js?v=82"></script>
     <script src="shop.js?v=76"></script>
-    <script src="app.js?v=91"></script>
+    <script src="app.js?v=92"></script>
   </body>
 </html>

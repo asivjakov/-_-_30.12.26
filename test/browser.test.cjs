@@ -509,33 +509,31 @@ test('Volley clears only the forward lane and magnet collects across all lanes',
   assert.equal(run("g.t=16;g.things=[{coin:true,wz:g.dist+PZ,x:1.8}];g.update(.01);g.coins"),5);
 });
 
-test('A power prize has the most distinct abilities its tier allows, persists and excludes other rewards', () => {
-  for (const [type,most] of Object.entries({common:2,rare:3,epic:4,legendary:4})) {
-    const m=model({chests:[type],coins:99});
-    const p=m.run('const rolls=[.12,.99];Math.random=()=>rolls.shift() ?? 0;drawPrize()');
-    assert.deepEqual(Object.keys(p),['powers']);
-    assert.equal(p.powers.length, most);
-    assert.equal(new Set(p.powers.map(item=>item.id)).size,p.powers.length);
-    assert.equal(m.load().coins,99);
-    assert.equal(m.load().chests.length,0);
-    const restored=model(m.load());
-    for (const {id,count} of p.powers) {
-      assert.equal(restored.run(`charges('${id}')`),count);
-      assert.equal(restored.run(`new Game(LV[0]).usePower('${id}')`),true);
-      assert.equal(restored.load().powers[id],count-1);
+test('A power prize never exceeds the total of its tier, persists and excludes other rewards', () => {
+  for (const [type, range] of Object.entries({ common: [1, 2], rare: [1, 3], epic: [1, 4], legendary: [3, 4] })) {
+    const m = model({ coins: 99 });
+    const totals = new Set();
+    for (let i = 0; i < 400; i++) {
+      const p = m.run(`powerPrize('${type}')`);
+      assert.deepEqual(Object.keys(p), ['powers']);
+      assert.equal(new Set(p.powers.map((x) => x.id)).size, p.powers.length);
+      totals.add(p.powers.reduce((sum, x) => sum + x.count, 0));
     }
-    assert.equal(restored.run('drawPrize()'),null);
+    assert.deepEqual([Math.min(...totals), Math.max(...totals)], range, type);
+    assert.equal(totals.size, range[1] - range[0] + 1);
+    const shown = m.run(`Array.from({length:200},()=>reelItems('${type}',[])).flat().filter(x=>x.powers)
+      .map(x=>x.powers.reduce((n,y)=>n+y.count,0))`);
+    assert.ok(shown.every((n) => n >= range[0] && n <= range[1]));
+    m.run(`SV.chests=['${type}'];var rolls=[.12];var old=Math.random;Math.random=()=>rolls.shift()??old();var won=drawPrize();Math.random=old`);
+    const restored = model(m.load());
+    assert.equal(m.load().coins, 99);
+    assert.equal(m.load().chests.length, 0);
+    for (const { id, count } of m.run('won.powers')) {
+      assert.equal(restored.run(`charges('${id}')`), count);
+      assert.equal(restored.run(`new Game(LV[0]).usePower('${id}')`), true);
+      assert.equal(restored.load().powers[id], count - 1);
+    }
   }
-});
-
-test('Charge tables keep the approved values for every tier', () => {
-  const {run}=model();
-  assert.deepEqual(JSON.parse(run('JSON.stringify(powerDrops)')),{
-    common:[[1,20],[2,5]],
-    rare:[[1,30],[2,10],[3,3]],
-    epic:[[2,30],[3,20],[5,20],[10,10]],
-    legendary:[[5,15],[10,30],[15,15],[25,5],[100,1]],
-  });
 });
 
 test('Exactly 20/30/30/30 of 100 rolls grant powers, unaffected by skin ownership', () => {
@@ -554,24 +552,6 @@ test('Exactly 20/30/30/30 of 100 rolls grant powers, unaffected by skin ownershi
     }
   }
 });
-test('Every charge bundle receives its proportional weight and each allowed number of types is equally likely', () => {
-  const {run}=model();
-  for(const [type,odds] of Object.entries(run('powerDrops'))) {
-    const total=odds.reduce((n,[,w])=>n+w,0);
-    const counts={};
-    for(let i=0;i<total;i++) {
-      const count=run(`Math.random=()=>${(i+0.5)/total};pickCount('${type}')`);
-      counts[count]=(counts[count]||0)+1;
-    }
-    assert.deepEqual(counts,Object.fromEntries(odds));
-  }
-  for(const [type,kinds] of Object.entries({common:[1,2],rare:[1,2,3],epic:[1,2,3,4],legendary:[3,4]}))
-    kinds.forEach((n,i)=>{
-      const p=run(`SV.chests=['${type}'];var rolls=[.12,${(i+.5)/kinds.length}];Math.random=()=>rolls.shift()??0;drawPrize()`);
-      assert.equal(p.powers.length,n);
-    });
-});
-
 test('Each power independently locks for five seconds after its effect ends', () => {
   for (const id of ['shield', 'slow', 'volley', 'magnet']) {
     const {run} = model({powers:{shield:2, slow:2, volley:2, magnet:2}});
@@ -690,9 +670,9 @@ test('Shield blocks gifts and killing Ded Moroz before release interrupts both t
 test('Chest descriptions list contents without odds', () => {
   const m = model();
   for (const type of ['common', 'rare', 'epic', 'legendary']) assert.doesNotMatch(m.run(`chestText('${type}')`), /%|шанс/i);
-  assert.equal(m.run("chestText('common')"), 'Может выпасть:\nРедкий скин\n5–30 монет\n1–2 разные ульты');
+  assert.equal(m.run("chestText('common')"), 'Может выпасть:\nРедкий скин\n5–30 монет\n1–2 ульты');
   m.run("SV.skins.pistol=['std','rust']");
-  assert.equal(m.run("chestText('common')"), 'Может выпасть:\n5–30 монет\n1–2 разные ульты');
+  assert.equal(m.run("chestText('common')"), 'Может выпасть:\n5–30 монет\n1–2 ульты');
 });
 
 test('Winter has 30 levels with cycling scenes and evenly rising speed', () => {

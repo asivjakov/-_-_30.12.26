@@ -59,36 +59,18 @@ function claim(t) {
   save();
   return true;
 }
-// [charges, weight] per chest tier.
-const powerDrops = {
-  common: [[1,20],[2,5]],
-  rare: [[1,30],[2,10],[3,3]],
-  epic: [[2,30],[3,20],[5,20],[10,10]],
-  legendary: [[5,15],[10,30],[15,15],[25,5],[100,1]],
-};
-// Сколько разных ульт бывает в одном призе: [минимум, максимум]
-const powerKinds = { common: [1, 2], rare: [1, 3], epic: [1, 4], legendary: [3, 4] };
-const powerCap = type => Math.max(...powerDrops[type].map(([,weight]) => weight));
-function pickCount(type) {
-  const odds = powerDrops[type];
-  let roll = Math.random() * odds.reduce((sum, [,weight]) => sum + weight, 0);
-  for (const [count, weight] of odds) {
-    if (roll < weight) return count;
-    roll -= weight;
-  }
-  return odds.at(-1)[0];
-}
-function differentPowers(counts) {
-  const ids = [...powerIds];
-  return counts.map(count => {
-    const [id] = ids.splice(Math.floor(Math.random() * ids.length), 1);
-    return {id, count};
-  });
-}
+// Шанс, что вместо монет или скина выпадут ульты, в процентах
+const powerChance = { common: 20, rare: 30, epic: 30, legendary: 30 };
+// Сколько ульт в одном призе всего, считая одинаковые: [минимум, максимум]
+const powerTotal = { common: [1, 2], rare: [1, 3], epic: [1, 4], legendary: [3, 4] };
 function powerPrize(type) {
-  const [min, max] = powerKinds[type],
-    kinds = min + Math.floor(Math.random() * (max - min + 1));
-  return { powers: differentPowers(Array.from({ length: kinds }, () => pickCount(type))) };
+  const [min, max] = powerTotal[type],
+    counts = {};
+  for (let n = min + Math.floor(Math.random() * (max - min + 1)); n > 0; n--) {
+    const id = pick(powerIds);
+    counts[id] = (counts[id] ?? 0) + 1;
+  }
+  return { powers: Object.entries(counts).map(([id, count]) => ({ id, count })) };
 }
 function drawPrize() {
   const type = SV.chests.pop();
@@ -100,7 +82,7 @@ function drawPrize() {
     const pool = lockedSkins(type);
     return grantPrize(pool.length ? pick(pool) : coinPrize(type));
   }
-  if (roll < skinPct + powerCap(type)) return grantPrize(powerPrize(type));
+  if (roll < skinPct + powerChance[type]) return grantPrize(powerPrize(type));
   return grantPrize(coinPrize(type));
 }
 function grantPrize(prize) {
@@ -119,7 +101,7 @@ function reelItems(type, pool) {
   const items = Array.from({length: slots}, (_, i) =>
     pool.length && i % 4 === 3 ? pick(pool) : coinPrize(type));
   const candidates = [2, 6, 10, 14, 18];
-  const limit = Math.floor(slots * powerCap(type) / 100);
+  const limit = Math.floor(slots * powerChance[type] / 100);
   for (const i of candidates.slice(0, limit - 1)) items[i] = powerPrize(type);
   return items;
 }
@@ -167,7 +149,7 @@ function chestText(type) {
     'Может выпасть:',
     lockedSkins(type).length && `${RARITY[tier].name} скин`,
     `${coins[0]}–${coins.at(-1)} монет`,
-    `${powerKinds[type].join('–')} разные ульты`,
+    `${powerTotal[type].join('–')} ульты`,
   ]
     .filter(Boolean)
     .join('\n');

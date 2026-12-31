@@ -852,8 +852,8 @@ class Game {
         tg.type = 'werewolf';
         tg.v *= 5;
         tg.changedAt = this.t;
-      }
-      if (tg.pile > 0) tg.pile = Math.max(0, tg.pile - w.damage);
+        tg.hp = 18;
+      } else if (tg.pile > 0) tg.pile = Math.max(0, tg.pile - w.damage);
       else tg.hp -= w.damage;
       tg.hitT = 0.12;
       tg.wz += 0.35;

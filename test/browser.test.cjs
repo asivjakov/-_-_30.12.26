@@ -1023,8 +1023,9 @@ test('Forest schedules all five debuts, scales HP and preserves five looping sce
 test('Wolf transforms once and a slain cannibal releases five enemies in its two lanes',()=>{
   const {run}=model({mags:{pistol:3}});
   run(`const g=new Game(routes.forest.levels[5]);g.next=Infinity;
-    const w=g.zombie(18,1,'wolf',4,10);g.things=[w];g.shoot();g.cd=0;g.shoot()`);
-  assert.ok(run("w.type==='werewolf' && w.v===20 && w.hp===8"));
+    const w=g.zombie(18,1,'wolf',4,10);g.things=[w];g.shoot()`);
+  assert.ok(run("w.type==='werewolf' && w.v===20 && w.hp===18"));
+  assert.ok(run("g.cd=0;g.shoot();w.v===20 && w.hp===17"));
   assert.ok(run(`const b=g.zombie(19,1,'cannibal',1,10);g.things=[b];g.kill(b);g.kill(b);
     g.things.length===6 && g.things.slice(1).every(t=>t.type==='vagrant' && t.lane>=1)`));
 });

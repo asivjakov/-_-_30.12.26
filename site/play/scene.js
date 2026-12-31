@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'snowFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -234,6 +234,7 @@ const gaits = {
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
   fat: { sheet: 'heavy', columns: 8, order: frames64 },
   hero: { sheet: 'hero', columns: 8, order: frames64 },
+  forestWalker: { sheet: 'forestWalker', columns: 4, feet: [.98,.98,.98,.97,.99,.99,.99,.99], order: [0,1,2,3,4,5,6,7] },
   snowWalker: { sheet: 'snowWalker', columns: 4, feet: [.99,.99,.99,.95,.99,.99,.99,.99], order: [0,1,2,3,4,5,6,7] },
   walker: { sheet: 'walker', columns: 8, order: frames64 },
   runner: { sheet: 'dash', columns: 8, order: frames64 },
@@ -248,6 +249,21 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
   const columns = gait.columns ?? 8,
     w = img.width / columns,
     row = (img.height * columns) / gait.order.length;
+  if (gait === gaits.forestWalker) {
+    // Mirror only the legs on the return step so the satchel stays on one shoulder.
+    const x = (index % columns) * w + 1, y = Math.floor(index / columns) * row + 1;
+    const top = -h * gait.feet[index];
+    const split = index < 4 ? 1 : .53;
+    ctx.drawImage(img, x, y, w-2, (row-2)*split, -width/2, top, width, h*split);
+    if (split < 1) {
+      ctx.save();
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, x, y+(row-2)*split, w-2, (row-2)*(1-split),
+        -width/2, top+h*split, width, h*(1-split));
+      ctx.restore();
+    }
+    return;
+  }
   // Slight inset keeps adjacent cells out of the bilinear filter at small sizes.
   ctx.drawImage(
     img,
@@ -349,6 +365,7 @@ function drawSkier(th, t, h) {
   }
 }
 function enemyGait(type, location) {
+  if (type === 'walker' && location === 'forest') return gaits.forestWalker;
   if (type === 'walker' && location === 'snow') return gaits.snowWalker;
   return type === 'courier' ? gaits.runner : gaits[type];
 }
@@ -400,7 +417,7 @@ function drawEnemy(th, t, h, width, shot, location) {
     if (index >= 4) ctx.scale(-1, 1);
     width = h * .5;
   }
-  drawPose(gait, index, h, width);
+  drawPose(gait, index, h, gait === gaits.forestWalker ? h * .5 : width);
   if (th.type === 'frost' && !th.thrown) {
     const lift = shot?.owner === th ? shot.age / shot.aim : 0;
     for (const side of [-1, 1]) {
@@ -1334,7 +1351,8 @@ function scream(t, w, h, killer, location) {
     ctx.drawImage(img, 1, 1, cw - 2, chh - 2, (w - size) / 2 + shake, h * 0.07, size, size);
     return;
   }
-  const img = (killer === 'walker' && location === 'snow' && art.snowFace) ||
+  const img = (killer === 'walker' && location === 'forest' && art.forestFace) ||
+      (killer === 'walker' && location === 'snow' && art.snowFace) ||
       (killer === 'babka' && art.babka) || (killer === 'runner' && art.sprinter) || art.zombie,
     width = w * (1.55 + t * 0.8);
   ctx.drawImage(img, (w - width) / 2 + shake, 0, width, width * 1.5);

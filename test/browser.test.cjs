@@ -590,7 +590,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
     fat:'heavy', maiden:'maidenFace', skier:'skierFace', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
-  for (const name of [...Object.values(portraits), 'snowWalker', 'snowFace', 'snowMenu']) {
+  for (const name of [...Object.values(portraits), 'snowWalker', 'snowFace', 'snowMenu', 'forestWalker', 'forestFace', 'forestMenu']) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
     vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);
   }
@@ -598,13 +598,15 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
     ctx.images = [];
     vm.runInContext(`scream(.2, W, H, '${killer}')`, scope);
     assert.deepEqual(ctx.images, [name], killer);
-    ctx.images = [];
-    vm.runInContext(`scream(.2, W, H, '${killer}', 'snow')`, scope);
-    assert.deepEqual(ctx.images, [killer === 'walker' ? 'snowFace' : name], killer);
+    for (const area of ['snow', 'forest']) {
+      ctx.images = [];
+      vm.runInContext(`scream(.2, W, H, '${killer}', '${area}')`, scope);
+      assert.deepEqual(ctx.images, [killer === 'walker' ? area + 'Face' : name], killer);
+    }
   }
   for (const id of vm.runInContext('Object.keys(routes)', scope)) {
     assert.ok(vm.runInContext(`routes.${id}.levels.every(l =>
-      enemyGait('walker', l.area).sheet === '${id === 'snow' ? 'snowWalker' : 'walker'}')`, scope));
+      enemyGait('walker', l.area).sheet === '${['snow','forest'].includes(id) ? id + 'Walker' : 'walker'}')`, scope));
   }
 });
 

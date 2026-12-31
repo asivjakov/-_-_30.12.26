@@ -332,7 +332,10 @@ body {
   display: grid;
   place-items: center;
 }
-body.winter {
+body[data-area="forest"] {
+  --menu-bg: url(art/forestMenu.webp);
+}
+body[data-area="snow"] {
   --menu-bg: url(art/snowMenu.webp);
 }
 body:before {

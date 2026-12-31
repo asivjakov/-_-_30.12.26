@@ -56,9 +56,9 @@ $('routes').onclick = (event) => {
   $('levels').scrollTop = 0;
 };
 function renderMenu() {
-  const winter = area === 'snow';
-  document.body.classList.toggle('winter', winter);
-  const portrait = winter ? 'art/snowFace.webp?v=64' : 'art/zombie.webp?v=75';
+  document.body.dataset.area = area;
+  const portrait = area === 'forest' || area === 'snow'
+    ? 'art/' + area + 'Face.webp?v=64' : 'art/zombie.webp?v=75';
   if ($('monster').getAttribute('src') !== portrait) $('monster').src = portrait;
   const { levels } = routes[area];
   const { best, unlocked } = progress(area);

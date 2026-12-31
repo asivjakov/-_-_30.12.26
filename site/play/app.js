@@ -14,6 +14,46 @@ function sound(name) {
   a.currentTime = 0;
   a.play().catch(() => {});
 }
+// Unlock on the start gesture. Keep decoded clips ready for the first frame of the scare.
+let scareContext;
+const scareClips = new Map();
+function prepareScares(area) {
+  if (!SV.sound) return;
+  const AudioAPI = window.AudioContext || window.webkitAudioContext;
+  if (!AudioAPI) return;
+  try {
+    scareContext ??= new AudioAPI();
+    scareContext.resume().catch(() => {});
+  } catch { return; }
+  const clips = area === 'snow'
+    ? ['frost','sled','skier','bigfoot','bear','pyro','firework','cracker','maiden','janitor']
+    : ['runner','babka','fat'];
+  if (area === 'alley') clips.push('courier','pack','cop');
+  if (area === 'alley' || area === 'snow') clips.push('superBabka','drunk');
+  for (const id of [scareName('walker', area), ...clips]) {
+    if (scareClips.has(id)) continue;
+    scareClips.set(id, null);
+    fetch('art/scares/' + id + '.wav')
+      .then(r => r.arrayBuffer())
+      .then(bytes => scareContext.decodeAudioData(bytes))
+      .then(buffer => scareClips.set(id, buffer))
+      .catch(() => scareClips.delete(id));
+  }
+}
+function playScare(id) {
+  if (!SV.sound) return;
+  const clip = scareClips.get(id);
+  if (!clip || scareContext.state !== 'running') {
+    const key = 'scare-' + id;
+    sounds[key] ??= new Audio('art/scares/' + id + '.wav');
+    sound(key);
+    return;
+  }
+  const source = scareContext.createBufferSource();
+  source.buffer = clip;
+  source.connect(scareContext.destination);
+  source.start();
+}
 function wind() {
   if (SV.sound && scr === 'game' && !paused && game?.state === 'run') sounds.wind.play().catch(() => {});
   else sounds.wind.pause();
@@ -322,6 +362,7 @@ function renderMagbox(g) {
   magShown = n;
 }
 function start(i) {
+  prepareScares(area);
   const w = wById(SV.weapon);
   $('rime').hidden = true;
   $('glass').replaceChildren($('rime'));
@@ -379,7 +420,7 @@ function onEnd() {
   } else {
     adDue = countLoss();
     vib([60, 40, 120]);
-    sound('hit');
+    playScare(g.scare);
   }
   save();
   wind();
@@ -419,6 +460,7 @@ function doPause() {
         'Продолжить',
         () => {
           paused = false;
+          prepareScares(area);
           wind();
           $('panel').hidden = true;
         },

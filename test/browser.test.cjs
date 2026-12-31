@@ -985,3 +985,24 @@ test('The next location opens after 20 different levels of the previous one', ()
   // уже начатая локация не закрывается
   assert.deepEqual(locked({ routes: { forest: { unlocked: 2, best: wins(1) } } }), ['snow']);
 });
+
+test('Scares distinguish every enemy, seasonal walker, super granny and projectile', () => {
+  const {run}=model();
+  const ids = run(`function onEnd() {}
+  (() => {
+    function cause(area,type,superBabka=false) {
+      const g=new Game(routes[area].levels[0]);
+      g.die(type,superBabka);
+      return g.scare;
+    }
+    return [
+      ...['walker','runner','fat','babka','cop','courier','drunk','pack'].map(t=>cause('alley',t)),
+      ...['walker','frost','sled','skier','bigfoot','bear','pyro','maiden','janitor','firework','cracker'].map(t=>cause('snow',t)),
+      cause('forest','walker'),cause('snow','babka',true)
+    ];
+  })();`);
+  assert.equal(new Set(ids).size,21);
+  const files=ids.map(id=>fs.readFileSync(path.join(__dirname,'../site/play/art/scares',id+'.wav')));
+  assert.equal(new Set(files.map(w=>w.toString('base64'))).size,21);
+  for(const w of files) assert.equal(w.toString('ascii',8,12),'WAVE');
+});

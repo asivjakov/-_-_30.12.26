@@ -219,6 +219,11 @@ const powerCooldown = 5;
 const powerIds = Object.keys(powers);
 const charges = id => SV.powers?.[id] ?? 0;
 
+function scareName(type, area) {
+  if (type === 'walker' && (area === 'snow' || area === 'forest')) return area + 'Walker';
+  return type;
+}
+
 class Game {
   constructor(lv, demo = false, baseWeapon = WEAP[0]) {
     const weapon = weaponStats(baseWeapon);
@@ -305,7 +310,8 @@ class Game {
     if (this.t < this.laneLockUntil) return;
     if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + (this.t < this.drunkUntil ? -d : d)));
   }
-  die(killer) {
+  die(killer, superBabka = false) {
+    this.scare = superBabka ? 'superBabka' : scareName(killer, this.lv.area);
     this.state = 'dead';
     this.killer = killer;
     this.endT = 0;
@@ -545,7 +551,7 @@ class Game {
       }
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (this.t >= this.until.shield && previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
-        this.die(th.type);
+        this.die(th.type, th.superBabka);
         return;
       }
       // Resolve the side kick once at the player's belt, even on a long frame.

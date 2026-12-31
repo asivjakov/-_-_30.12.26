@@ -1427,24 +1427,13 @@ hr {
 #mags button:disabled { background: #20292c; color: #8d999c; cursor: default; }
 
 #encounter, #lunge { display: contents; }
-#bonfire, #blizzard { display: none; }
-[data-theme="snow"] #bonfire {
-  display: block;
-  position: absolute;
-  left: -3%;
-  bottom: 26%;
-  width: 34%;
-  height: 29%;
-  filter: blur(2px);
-  mask-image: linear-gradient(black 63%, transparent);
-  pointer-events: none;
-}
+#snowfall, #blizzard { display: none; }
 [data-theme="snow"] #menu {
   display: flex;
   flex-direction: column;
   padding-bottom: 0;
   background:
-    radial-gradient(ellipse at 0% 61%, #ff380972, transparent 39%),
+    radial-gradient(ellipse at 0% 61%, #468ccc55, transparent 39%),
     radial-gradient(ellipse at 99% 45%, #24aeff45, transparent 40%),
     linear-gradient(#0008, transparent 39%, #02070c12 58%, #05090b 82%);
 }
@@ -1452,12 +1441,14 @@ hr {
 [data-theme="snow"] #title { position: relative; top: auto; width: auto; margin: 0 -6%; }
 [data-theme="snow"] #actions {
   position: relative;
+  z-index: 1;
   padding-top: 1cqh;
   margin: 0 -6%;
 }
 [data-theme="snow"] #encounter {
   display: grid;
-  place-items: center;
+  position: relative;
+  justify-items: center;
   flex: 1;
   min-height: 0;
   margin: 0 -6%;
@@ -1465,9 +1456,12 @@ hr {
 }
 [data-theme="snow"] #lunge {
   display: block;
-  position: relative;
-  width: min(94cqw, 94cqh);
-  aspect-ratio: 1;
+  position: absolute;
+  bottom: -27cqh;
+  width: min(89cqw, 80cqh);
+  aspect-ratio: 2 / 3;
+  transform-origin: 50% 80%;
+  mask-image: linear-gradient(black 58%, #000b 76%, transparent 94%);
   animation: shiver 4.2s ease-in-out infinite;
   pointer-events: none;
 }
@@ -1485,20 +1479,20 @@ hr {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 46% 19.8%, #d9ffff 0.3%, #00aeffad .8%, transparent 3.8%),
-    radial-gradient(circle at 53.6% 17.45%, #d9ffff 0.3%, #00aeffad .8%, transparent 3.8%);
+    radial-gradient(circle at 44.75% 14%, #d9ffff 0.3%, #00aeffad .8%, transparent 3.8%),
+    radial-gradient(circle at 52.9% 12.83%, #d9ffff 0.3%, #00aeffad .8%, transparent 3.8%);
   animation: icePulse 2.1s ease-in-out infinite alternate;
   pointer-events: none;
 }
 
-[data-theme="snow"] #blizzard {
+[data-theme="snow"] :is(#snowfall, #blizzard) {
   display: block;
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  mask-image: linear-gradient(transparent 2%, black 31%, black 61%, transparent 78%);
+  mask-image: linear-gradient(transparent 6%, black 27%, black 62%, transparent 76%);
 }
 @keyframes icePulse { from { opacity: .48; } to { opacity: 1; } }
 @keyframes shiver {
@@ -1507,7 +1501,7 @@ hr {
   38%, 42% { transform: translate(-.5%, -.9%) rotate(-.35deg); }
   40%, 44% { transform: translate(.4%, -.8%) rotate(.3deg); }
   68% { transform: scale(.96); }
-  76% { transform: translateY(1%) scale(1.035); }
+  76% { transform: scale(1.035); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-theme="snow"] #lunge, [data-theme="snow"] #lunge::after { animation: none; }

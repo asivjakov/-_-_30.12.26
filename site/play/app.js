@@ -57,7 +57,7 @@ $('routes').onclick = (event) => {
 };
 function renderMenu() {
   document.body.dataset.theme = area;
-  const portrait = area === 'snow' ? 'art/ambush.webp'
+  const portrait = area === 'snow' ? 'art/ambush.webp?v=2'
     : area === 'forest' ? 'art/forestFace.webp?v=64' : 'art/zombie.webp?v=75';
   if ($('monster').getAttribute('src') !== portrait) $('monster').src = portrait;
   const { levels } = routes[area];
@@ -490,64 +490,45 @@ addEventListener('keyup', (e) => {
 
 /* ================= ЦИКЛ ================= */
 // Menu weather runs on the existing animation clock, capped at 30 fps.
-const storm = $('blizzard'), snowCtx = storm.getContext('2d');
+const storm = $('blizzard');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const flakes = Array.from({length: 230}, (_, i) => ({
-  x: Math.random(), y: Math.random(), near: i % 4 === 0,
-  speed: .5 + Math.random(), ember: i < 24,
+const snowLayers = [$('snowfall'), storm].map((canvas, near) => ({
+  canvas, ctx: canvas.getContext('2d'), near,
+  flakes: Array.from({length: near ? 115 : 290}, () => ({
+    x: Math.random(), y: Math.random(), speed: .5 + Math.random(),
+  })),
 }));
-const firelight = $('bonfire').getContext('2d');
-const flame = firelight.createLinearGradient(0, 40, 0, 220);
-flame.addColorStop(0, '#ff210000');
-flame.addColorStop(.52, '#ff3b0a96');
-flame.addColorStop(1, '#ffcb65');
-function flicker(t) {
-  const c = firelight;
-  c.clearRect(0, 0, 160, 240);
-  c.fillStyle = flame;
-  c.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 22; i++) {
-    const x = (i * 37) % 135, phase = i * 7.3 + t * (6 + i % 5);
-    const y = 55 + x * .87 + Math.sin(phase) * 28;
-    const bend = 19 * Math.cos(phase * .73);
-    c.globalAlpha = .58 * (1 - x / 150);
-    c.beginPath();
-    c.moveTo(x - 21, 240);
-    c.bezierCurveTo(x + bend, 185, x - 30, y + 34, x - 22 + bend, y);
-    c.bezierCurveTo(x - 18, y + 43, x + bend + 15, 173, x + 24, 240);
-    c.fill();
-  }
-}
 let lastStorm = -100;
 function blizzard(now) {
   if (now - lastStorm < 33) return;
-  if (reducedMotion.matches && lastStorm >= 0 && storm.width === storm.clientWidth && storm.height === storm.clientHeight) return;
-  const dt = Math.min(.05, (now - lastStorm) / 1000);
-  lastStorm = now;
-  flicker(now / 1000);
   const w = storm.clientWidth, h = storm.clientHeight;
   if (!w || !h) return;
-  if (storm.width !== w || storm.height !== h) {
-    storm.width = w;
-    storm.height = h;
-  }
-  const c = snowCtx, wind = .48 + .23 * Math.sin(now * .0024);
-  c.clearRect(0, 0, w, h);
-  c.lineCap = 'round';
-  for (const f of flakes) {
-    const speed = f.speed * (f.near ? 1 : .41);
-    const vx = f.ember ? .09 : -wind * speed;
-    const vy = f.ember ? -.19 * f.speed : .27 * speed;
-    f.x = (1 + f.x + vx * dt) % 1;
-    f.y = (1 + f.y + vy * dt) % 1;
-    const x = f.x * w, y = f.y * h;
-    c.strokeStyle = f.ember ? '#ff9a54' : '#e1f6ff';
-    c.globalAlpha = f.ember ? Math.max(0, 1 - f.x * 3) : f.near ? .57 : .36;
-    c.lineWidth = f.near ? 2.2 : 1.15;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x + vx*w*.025, y + vy*h*.025);
-    c.stroke();
+  if (reducedMotion.matches && lastStorm >= 0 && storm.width === w && storm.height === h) return;
+  const dt = Math.min(.05, (now - lastStorm) / 1000);
+  lastStorm = now;
+  const wind = .68 + .36 * Math.sin(now * .0024);
+  for (const {canvas, ctx: c, near, flakes} of snowLayers) {
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    c.clearRect(0, 0, w, h);
+    c.lineCap = 'round';
+    c.strokeStyle = '#e1f6ff';
+    for (const f of flakes) {
+      const speed = f.speed * (near ? 1 : .39);
+      const vx = -wind * speed;
+      const vy = (.26 + .1 * Math.sin(f.y * 19 + now * .003)) * speed;
+      f.x = (1 + f.x + vx * dt) % 1;
+      f.y = (f.y + vy * dt) % 1;
+      const x = f.x * w, y = f.y * h;
+      c.globalAlpha = near ? .44 : .57;
+      c.lineWidth = near ? 1.9 * f.speed : 1.25;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + vx*w*.021, y + vy*h*.021);
+      c.stroke();
+    }
   }
 }
 let last = 0,

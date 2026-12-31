@@ -302,7 +302,7 @@ test('Pyro replaces the courier in winter, other routes keep their thresholds', 
     }))
   `)) {
     assert.equal(pyro, area === 'snow' && index >= 9, area + ' pyro ' + index);
-    assert.equal(courier, area === 'alley' && index >= 9, area + ' courier ' + index);
+    assert.equal(courier, (area === 'alley' || area === 'ward') && index >= 9, area + ' courier ' + index);
     assert.equal(superGranny, area !== 'forest' && index >= 15, area + ' granny ' + index);
   }
 });
@@ -509,12 +509,12 @@ test('Volley clears only the forward lane and magnet collects across all lanes',
   assert.equal(run("g.t=16;g.things=[{coin:true,wz:g.dist+PZ,x:1.8}];g.update(.01);g.coins"),5);
 });
 
-test('A power prize has up to three distinct abilities, persists and excludes other rewards', () => {
-  for (const type of ['common','rare','epic','legendary']) {
+test('A power prize has the most distinct abilities its tier allows, persists and excludes other rewards', () => {
+  for (const [type,most] of Object.entries({common:2,rare:3,epic:4,legendary:4})) {
     const m=model({chests:[type],coins:99});
     const p=m.run('const rolls=[.12,.99];Math.random=()=>rolls.shift() ?? 0;drawPrize()');
     assert.deepEqual(Object.keys(p),['powers']);
-    assert.equal(p.powers.length, 3);
+    assert.equal(p.powers.length, most);
     assert.equal(new Set(p.powers.map(item=>item.id)).size,p.powers.length);
     assert.equal(m.load().coins,99);
     assert.equal(m.load().chests.length,0);
@@ -554,7 +554,7 @@ test('Exactly 20/30/30/30 of 100 rolls grant powers, unaffected by skin ownershi
     }
   }
 });
-test('Every charge bundle receives its proportional weight and 1–3 types are equally likely', () => {
+test('Every charge bundle receives its proportional weight and each allowed number of types is equally likely', () => {
   const {run}=model();
   for(const [type,odds] of Object.entries(run('powerDrops'))) {
     const total=odds.reduce((n,[,w])=>n+w,0);
@@ -565,10 +565,11 @@ test('Every charge bundle receives its proportional weight and 1–3 types are e
     }
     assert.deepEqual(counts,Object.fromEntries(odds));
   }
-  for(const n of [1,2,3]) {
-    const p=run(`SV.chests=['legendary'];var rolls=[.12,${(n-.5)/3}];Math.random=()=>rolls.shift()??0;drawPrize()`);
-    assert.equal(p.powers.length,n);
-  }
+  for(const [type,kinds] of Object.entries({common:[1,2],rare:[1,2,3],epic:[1,2,3,4],legendary:[3,4]}))
+    kinds.forEach((n,i)=>{
+      const p=run(`SV.chests=['${type}'];var rolls=[.12,${(i+.5)/kinds.length}];Math.random=()=>rolls.shift()??0;drawPrize()`);
+      assert.equal(p.powers.length,n);
+    });
 });
 
 test('Each power independently locks for five seconds after its effect ends', () => {
@@ -689,9 +690,9 @@ test('Shield blocks gifts and killing Ded Moroz before release interrupts both t
 test('Chest descriptions list contents without odds', () => {
   const m = model();
   for (const type of ['common', 'rare', 'epic', 'legendary']) assert.doesNotMatch(m.run(`chestText('${type}')`), /%|шанс/i);
-  assert.equal(m.run("chestText('common')"), 'Может выпасть:\nРедкий скин\n5–30 монет\n1–3 разные ульты');
+  assert.equal(m.run("chestText('common')"), 'Может выпасть:\nРедкий скин\n5–30 монет\n1–2 разные ульты');
   m.run("SV.skins.pistol=['std','rust']");
-  assert.equal(m.run("chestText('common')"), 'Может выпасть:\n5–30 монет\n1–3 разные ульты');
+  assert.equal(m.run("chestText('common')"), 'Может выпасть:\n5–30 монет\n1–2 разные ульты');
 });
 
 test('Winter has 30 levels with cycling scenes and evenly rising speed', () => {

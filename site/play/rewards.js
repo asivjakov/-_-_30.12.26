@@ -66,6 +66,8 @@ const powerDrops = {
   epic: [[2,30],[3,20],[5,20],[10,10]],
   legendary: [[5,15],[10,30],[15,15],[25,5],[100,1]],
 };
+// Сколько разных ульт бывает в одном призе: [минимум, максимум]
+const powerKinds = { common: [1, 2], rare: [1, 3], epic: [1, 4], legendary: [3, 4] };
 const powerCap = type => Math.max(...powerDrops[type].map(([,weight]) => weight));
 function pickCount(type) {
   const odds = powerDrops[type];
@@ -83,6 +85,11 @@ function differentPowers(counts) {
     return {id, count};
   });
 }
+function powerPrize(type) {
+  const [min, max] = powerKinds[type],
+    kinds = min + Math.floor(Math.random() * (max - min + 1));
+  return { powers: differentPowers(Array.from({ length: kinds }, () => pickCount(type))) };
+}
 function drawPrize() {
   const type = SV.chests.pop();
   if (!type) return null;
@@ -93,11 +100,7 @@ function drawPrize() {
     const pool = lockedSkins(type);
     return grantPrize(pool.length ? pick(pool) : coinPrize(type));
   }
-  if (roll < skinPct + powerCap(type)) {
-    const types = 1 + Math.floor(Math.random() * 3);
-    const counts = Array.from({length: types}, () => pickCount(type));
-    return grantPrize({ powers: differentPowers(counts) });
-  }
+  if (roll < skinPct + powerCap(type)) return grantPrize(powerPrize(type));
   return grantPrize(coinPrize(type));
 }
 function grantPrize(prize) {
@@ -117,12 +120,7 @@ function reelItems(type, pool) {
     pool.length && i % 4 === 3 ? pick(pool) : coinPrize(type));
   const candidates = [2, 6, 10, 14, 18];
   const limit = Math.floor(slots * powerCap(type) / 100);
-  const ids = [...powerIds];
-  for (const i of candidates.slice(0, limit - 1)) {
-    if (!ids.length) ids.push(...powerIds);
-    const id = ids.splice(Math.floor(Math.random() * ids.length), 1)[0];
-    items[i] = {powers: [{id, count: pickCount(type)}]};
-  }
+  for (const i of candidates.slice(0, limit - 1)) items[i] = powerPrize(type);
   return items;
 }
 
@@ -169,7 +167,7 @@ function chestText(type) {
     'Может выпасть:',
     lockedSkins(type).length && `${RARITY[tier].name} скин`,
     `${coins[0]}–${coins.at(-1)} монет`,
-    '1–3 разные ульты',
+    `${powerKinds[type].join('–')} разные ульты`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -183,7 +181,7 @@ function paintCard(card, item) {
   if (item.coins) {
     card.innerHTML = '<span class="star">★</span>+' + item.coins;
   } else if (item.powers) {
-    card.className = 'power-card';
+    card.className = 'power-card' + (item.powers.length === 4 ? ' four' : '');
     card.innerHTML = item.powers.map(({id, count}) =>
       `<span><i class="badge ${id}"></i>×${count}</span>`
     ).join('');

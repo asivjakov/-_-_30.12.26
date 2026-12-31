@@ -284,20 +284,20 @@ test('Super granny avoids both lanes of a nearby heavy zombie', () => {
   `), true);
 });
 
-test('Sled replaces the courier from winter level 2, other routes keep their thresholds', () => {
+test('Pyro replaces the courier in winter, other routes keep their thresholds', () => {
   const { run } = model();
   // Force eligible granny waves so random rolls cannot hide a threshold error.
   run('Math.random = () => 0.5');
-  for (const [area, index, courier, sled, superGranny] of run(`
+  for (const [area, index, courier, pyro, superGranny] of run(`
     Object.entries(routes).flatMap(([area, route]) => route.levels.map(lv => {
       const g = new Game({ ...lv, babka: 1 });
       g.dist = lv.length;
       g.spawn();
       return [area, lv.index, g.things.some(t => t.type === 'courier'),
-        g.things.some(t => t.type === 'sled' && t.v > 10 * (lv.rush ?? 1)), g.things.some(t => t.superBabka)];
+        g.things.some(t => t.type === 'pyro'), g.things.some(t => t.superBabka)];
     }))
   `)) {
-    assert.equal(sled, area === 'snow' && index >= 1, area + ' sled ' + index);
+    assert.equal(pyro, area === 'snow' && index >= 9, area + ' pyro ' + index);
     assert.equal(courier, area !== 'snow' && index >= 9, area + ' courier ' + index);
     assert.equal(superGranny, index >= 15, area + ' granny ' + index);
   }
@@ -430,7 +430,7 @@ test('Campaign introduces runners at 2, grannies at 3 and heavies at 5', () => {
       return game.things[0].type;
     }`);
   assert.equal(run("LV.slice(0,5).map(firstEnemy).join(',')"), 'walker,runner,babka,babka,fat');
-  assert.equal(run("routes.snow.levels.slice(0,3).map(firstEnemy).join(',')"), 'walker,runner,fat');
+  assert.equal(run("routes.snow.levels.slice(0,3).map(firstEnemy).join(',')"), 'walker,sled,fat');
   assert.equal(run("firstEnemy(routes.sand.levels[0])"), 'walker');
   assert.equal(run("firstEnemy(routes.forest.levels[0])"), 'runner');
 });
@@ -589,7 +589,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   for (const file of ['engine.js','scene.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
-    fat:'heavy', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
+    fat:'heavy', pyro:'pyro', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
   for (const name of Object.values(portraits)) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
     vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);
@@ -726,5 +726,46 @@ test('Bear warns only its lane, leaps one second later and can be dodged or shie
     assert.ok(run('b.windup === 0 && b.leapSpeed > b.v && b.wz-g.dist-PZ < (g.lv.speed+b.v)*.8'));
     run('advance(30)');
     assert.equal(run('g.killer || g.state'),action === 'stay' ? 'bear' : 'run');
+  }
+});
+
+test('Winter swaps runner rolls for sleds, without independent sled waves', () => {
+  const {run} = model();
+  assert.ok(run(`routes.snow.levels.every(lv => [0,1].every(runner => {
+    const g = new Game({...lv, runner, babka:0});
+    Math.random = () => .55;
+    g.dist = lv.length; g.spawn();
+    return !g.things.some(t => t.type === 'runner' || t.type === 'courier') &&
+      g.things.some(t => t.type === 'sled' && t.v > 10 * lv.rush) === !!runner;
+  }))`));
+});
+test('Pyro drops a stationary lethal trap that survives its owner and respects shields', () => {
+  for (const action of ['hit','dodge','shield']) {
+    const {run}=model();
+    run(`function onEnd() {}
+      const g = new Game(routes.snow.levels[9]);
+      g.next=160; g.dist=100; g.frostAt=g.bearAt=Infinity;
+      g.spawn();
+      const p=g.things.find(t=>t.type==='pyro'), trap=g.crackers[0];
+      g.next=Infinity; g.things=[p];`);
+    assert.ok(run('trap.wz === p.wz && trap.x === p.x'));
+    run(`g.kill(p); g.dist=trap.wz-PZ-.7;
+      g.lane=${action==='dodge'?'(p.lane+1)%3':'p.lane'}; g.px=laneX(g.lane);
+      g.until.shield=${action==='shield'?5:0};
+      g.update(.05);g.update(.05)`);
+    assert.equal(run('g.killer || g.state'),action==='hit'?'cracker':'run');
+  }
+});
+test('Firework aims like a courier and hits only its original lane', () => {
+  for (const dodge of [true,false]) {
+    const {run}=model();
+    run(`function onEnd() {}
+      const g=new Game(routes.snow.levels[9]);g.next=Infinity;
+      g.things=[g.zombie(PZ+28,0,'pyro',7,3)];
+      g.update(.01);`);
+    assert.ok(run('g.delivery.target===0 && g.delivery.aim===throws.courier.aim'));
+    if(dodge) run('g.move(1)');
+    run('for(let i=0;i<105;i++)g.update(.01)');
+    assert.equal(run('g.killer || g.state'),dodge?'run':'firework');
   }
 });

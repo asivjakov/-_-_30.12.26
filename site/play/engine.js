@@ -197,6 +197,7 @@ const PZ = 2.6;
 const courierTiming = { aim: 0.52, flight: 0.48, approach: 1.32 };
 const throws = {
   courier: courierTiming,
+  pyro: courierTiming,
   frost: courierTiming,
   drunk: { aim: 0.26, flight: 0.24, approach: 0.97 },
 };
@@ -235,7 +236,7 @@ class Game {
       delivery: null,
       until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
       laneLockUntil: 0,
-      sledAt: 125,
+      crackers: [],
       frostAt: 95,
       bearAt: 150,
       roarAt: -1,
@@ -347,7 +348,7 @@ class Game {
         } else if (shot.owner.type === 'drunk') {
           this.drunkUntil = this.t + 5;
           vib([45, 50, 45]);
-        } else this.die('pack');
+        } else this.die(shot.owner.type === 'pyro' ? 'firework' : 'pack');
       }
     }
   }
@@ -389,6 +390,19 @@ class Game {
     this.updateDelivery(dt);
     if (this.state !== 'run') return;
     this.spawn();
+    // Traps stay on the road independently of the thrower and cannot be shot.
+    for (let i = this.crackers.length - 1; i >= 0; i--) {
+      const trap = this.crackers[i];
+      const gap = trap.wz - this.dist - PZ;
+      if (gap > .45) continue;
+      if (gap + lv.speed * dt >= -.45 && Math.abs(trap.x - this.px) < .9) {
+        this.crackers.splice(i, 1);
+        if (this.t >= this.until.shield) {
+          this.die('cracker');
+          return;
+        }
+      } else if (gap < -.45) this.crackers.splice(i, 1);
+    }
     this.danger = 0;
     for (const th of this.things) {
       if (th.coin) {
@@ -461,7 +475,7 @@ class Game {
     // Все волны уже вышли и живых зомби впереди нет: через полсекунды финиш, без долгой пробежки
     const cleared =
       this.dist > lv.length - 100 &&
-      this.next >= lv.length - 22 &&
+      this.next >= lv.length - 22 && !this.crackers.length &&
       !this.things.some((th) => !th.coin && th.dieT < 0 && th.wz - this.dist > PZ - 1.5);
     this.clearT = cleared ? (this.clearT || 0) + dt : 0;
     if (this.dist >= lv.length || this.clearT > 0.5) {
@@ -515,14 +529,6 @@ class Game {
         this.next += lv.gap + 14;
         continue;
       }
-      if (lv.area === 'snow' && levelNumber >= 2 && z >= this.sledAt && z < lv.length - 36) {
-        const lane = Math.floor(R() * 3);
-        this.things.push(this.zombie(z, lane, 'sled', 13, 2 + Math.floor(lv.index / 9)));
-        this.coinsAt(z, [lane]);
-        this.sledAt = z + 190 + R() * 90;
-        this.next += lv.gap + 22;
-        continue;
-      }
       // Space the officers beyond the duration of a whistle and leave a wave behind them.
       if (levelNumber >= 20 && z >= this.copAt && z < lv.length - 110) {
         const lane = Math.floor(R() * 3);
@@ -542,9 +548,11 @@ class Game {
         this.next += lv.gap + 22;
         continue;
       }
-      if (lv.area !== 'snow' && levelNumber >= 10 && z >= this.courierAt && z >= this.nextThrower && z < lv.length - 36) {
+      if (levelNumber >= 10 && z >= this.courierAt && z >= this.nextThrower && z < lv.length - 36) {
         const lane = Math.floor(R() * 3);
-        this.things.push(this.zombie(z, lane, 'courier', 7, 2 + Math.floor(lv.index / 9)));
+        const type = lv.area === 'snow' ? 'pyro' : 'courier';
+        this.things.push(this.zombie(z, lane, type, 7, 2 + Math.floor(lv.index / 9)));
+        if (type === 'pyro') this.crackers.push({ type: 'cracker', wz: z, x: laneX(lane) });
         this.coinsAt(z, [lane]);
         this.nextThrower = z + 65;
         this.courierAt = z + 190 + R() * 90;
@@ -570,12 +578,13 @@ class Game {
         const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);
         for (const l of lanes) {
           const f = R() < runnerChance;
+          const sled = f && lv.area === 'snow';
           this.things.push(
             this.zombie(
               z + R() * 2,
               l,
-              f ? 'runner' : 'walker',
-              f ? 8 * (0.75 + R() * 0.5) : 1.5 * (0.6 + R() * 0.8),
+              sled ? 'sled' : f ? 'runner' : 'walker',
+              sled ? 13 : f ? 8 * (0.75 + R() * 0.5) : 1.5 * (0.6 + R() * 0.8),
               f ? 1 + Math.floor(lv.index / 7) : 2 + Math.floor(lv.index / 5),
             ),
           );

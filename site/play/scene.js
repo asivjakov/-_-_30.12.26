@@ -226,6 +226,7 @@ function line(x, y, u, v, c, width) {
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
   bear: { sheet: 'bear', columns: 2, order: [0,1,2,3] },
+  pyro: { sheet: 'pyro', columns: 4, order: [0,1,2,3,4,5,6,7] },
   frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
   drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
@@ -251,7 +252,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.bear || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h,
     width,
     h,
@@ -880,6 +881,7 @@ function world(g) {
     }
   }
   drawOrder.length = 0;
+  for (const trap of g.crackers) if (trap.wz - g.dist < 76) drawOrder.push(trap);
   for (const th of g.things) {
     const z = th.wz - g.dist;
     if (!th.taken && z >= 0.4 && z < 76 && !(th.dieT >= 0.5)) drawOrder.push(th);
@@ -892,7 +894,20 @@ function world(g) {
     ctx.save();
     ctx.translate(x, y);
     ctx.globalAlpha = cl((76 - z) / 42);
-    if (th.coin) {
+    if (th.type === 'cracker') {
+      const s = unit * d;
+      disc(0, 0, s * .32, s * .08, '#ff351b77');
+      ctx.strokeStyle = '#ffb440';
+      ctx.lineWidth = Math.max(1, s * .015);
+      ctx.stroke();
+      for (let i = -1; i <= 1; i++) {
+        ctx.save();
+        ctx.translate(i * s * .065, -s * .11);
+        ctx.rotate(i * .29);
+        drawCracker(s * .23, g.t + i);
+        ctx.restore();
+      }
+    } else if (th.coin) {
       const radius = W * 0.057 * d;
       ctx.translate(0, -radius * 1.4);
       ctx.scale(0.8 + 0.2 * Math.cos(g.t * 6 + th.seed), 1);
@@ -922,7 +937,7 @@ function world(g) {
     ctx.fillStyle = '#ffcf36';
     ctx.font = 'bold ' + W * 0.043 + 'px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(gifts ? '⚠  ПОДАРКИ · УВЕРНИСЬ' : shot.owner.type === 'drunk' ? '⚠  БУТЫЛКА · УВЕРНИСЬ' : '⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
+    ctx.fillText(shot.owner.type === 'pyro' ? '⚠  ФЕЙЕРВЕРК · УВЕРНИСЬ' : gifts ? '⚠  ПОДАРКИ · УВЕРНИСЬ' : shot.owner.type === 'drunk' ? '⚠  БУТЫЛКА · УВЕРНИСЬ' : '⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
     ctx.restore();
   }
   const px = xAt(g.px, 1),
@@ -952,16 +967,29 @@ function world(g) {
     const u = cl((shot.age - shot.aim) / shot.flight);
     const d = depth(PZ + shot.distance * (1 - u));
     const gifts = shot.owner.type === 'frost';
-    const y = yAt(d) - unit * d * ((gifts ? .91 : 1.24) - (gifts ? .32 : .65) * u + 1.6 * Math.sin(Math.PI * u));
+    const pyro = shot.owner.type === 'pyro';
+    const y = pyro ? yAt(d) - unit * d * (.99 - .4 * u + .19 * Math.sin(u * 13))
+      : yAt(d) - unit * d * ((gifts ? .91 : 1.24) - (gifts ? .32 : .65) * u + 1.6 * Math.sin(Math.PI * u));
     const size = unit * d * (gifts ? .3 + .24 * u : .64);
     for (const target of shot.targets) {
       const side = target === shot.targets[0] ? -1 : 1;
       const x = xAt(shot.owner.x * (1 - u) + target * u, d);
       ctx.save();
       ctx.translate(x + (gifts ? side * unit * d * .26 * (1 - u) : 0), y);
-      ctx.rotate(u * tau * (gifts ? side : 1));
-      if (shot.owner.type === 'drunk') ctx.drawImage(vodka, -size / 6, -size / 2, size / 3, size);
-      else ctx.drawImage(gifts ? art.gift : art.pack, -size / 2, -size / 2, size, size);
+      if (pyro) {
+        ctx.rotate(Math.sin(u * 15) * .35);
+        for (let i = 0; i < 15; i++) {
+          const f = (u * 5 + i * .618) % 1;
+          const dx = Math.sin(i * 7) * size * f * .43;
+          const dy = -size * (.45 + f * 1.24);
+          line(dx, dy, dx * 1.1, dy - size * .14, i % 2 ? '#ff8029' : '#ffe992', size * .04 * (1-f));
+        }
+        drawCracker(size * .8, g.t);
+      } else {
+        ctx.rotate(u * tau * (gifts ? side : 1));
+        if (shot.owner.type === 'drunk') ctx.drawImage(vodka, -size / 6, -size / 2, size / 3, size);
+        else ctx.drawImage(gifts ? art.gift : art.pack, -size / 2, -size / 2, size, size);
+      }
       ctx.restore();
     }
   }
@@ -1127,10 +1155,52 @@ function drawSignal(g) {
   ctx.fillText(age < 0 ? 'ЛЕГАВЫЙ' : 'ЗОМБИ ×2  ·  ' + Math.ceil(g.boostLeft) + ' с', W * 0.56, H * 0.205 + 22);
   ctx.restore();
 }
+function drawCracker(size, t) {
+  ctx.save();
+  ctx.scale(size, size);
+  ctx.fillStyle = '#be1721';
+  ctx.fillRect(-.17, -.5, .34, 1);
+  ctx.fillStyle = '#ffca50';
+  for (const y of [-.42, -.1, .22]) ctx.fillRect(-.17, y, .34, .12);
+  line(0, -.5, .1, -.72, '#341912', .05);
+  disc(.1, -.72, .24, .24, '#ff8b2966');
+  for (let i = 0; i < 9; i++) {
+    const angle = i * 2.4 + t * 5, r = .15 + (t * 6 + i * .38) % 1 * .44;
+    line(.1, -.72, .1 + Math.cos(angle) * r, -.72 + Math.sin(angle) * r, '#ffdf62', .035);
+  }
+  disc(.1, -.72, .09, .09, '#fff');
+  ctx.restore();
+}
 function scream(t, w, h, killer) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
+  if (killer === 'cracker' || killer === 'firework') {
+    const y = h * (killer === 'cracker' ? .81 : .48);
+    const r = h * (.05 + 1.3 * t);
+    const burst = ctx.createRadialGradient(w / 2, y, 0, w / 2, y, r);
+    burst.addColorStop(0, '#fffada');
+    burst.addColorStop(.24, '#ffbb29');
+    burst.addColorStop(.55, '#f5370b');
+    burst.addColorStop(1, '#36030700');
+    ctx.save();
+    ctx.globalAlpha = cl(1 - t / .8);
+    ctx.fillStyle = burst;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 82; i++) {
+      const a = i * 2.4, len = r * (.6 + (i % 9) * .2);
+      const x = Math.cos(a) * len, v = Math.sin(a) * len + t * t * h * .7;
+      line(w/2+x*.72, y+v*.72, w/2+x, y+v, i%2 ? '#ffeb84' : '#ff6121', 1+i%4);
+    }
+    ctx.restore();
+    return;
+  }
+  if (killer === 'pyro') {
+    const width = w * (1.85 + t * 2);
+    ctx.drawImage(art.pyro, 1, 1, art.pyro.width/4-2, art.pyro.height/2-2,
+      (w-width)/2+shake, 0, width, width*4/3);
+    return;
+  }
   if (killer === 'bear') {
     // Spring forward from below, then recoil on impact and snap at the lens.
     const jump = cl(t / .16);

@@ -522,7 +522,7 @@ function loop(n) {
       const i = g.lv.index;
       if (g.state === 'dead' && g.endT >= 0.8) {
         panel(
-          g.killer === 'pack' ? 'ДОСТАВЛЕНО' : 'ТЕБЯ СОЖРАЛИ',
+          g.killer === 'cracker' ? 'ПЕТАРДА ПОД НОГАМИ' : g.killer === 'firework' ? 'ПОПАЛ ПОД САЛЮТ' : g.killer === 'pack' ? 'ДОСТАВЛЕНО' : 'ТЕБЯ СОЖРАЛИ',
           '#e02020',
           [
             `Пробежал ${Math.round(g.dist)} из ${g.lv.length} м`,

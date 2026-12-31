@@ -463,32 +463,48 @@ svg {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-#stash {
-  position: relative;
-  width: auto;
-  padding: 0 16px;
-  gap: 8px;
-  font-size: 13px;
-  letter-spacing: 1px;
-  border-radius: 30px;
+#menu {
+  padding-top: max(8px, env(safe-area-inset-top));
 }
+#menu header {
+  align-items: flex-start;
+  gap: 0;
+  margin-inline: -2cqw;
+}
+#menu .money { margin-right: auto; }
+#stash, #sound, #rank {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 5px;
+  padding: 0;
+  border: 1px solid #ffffff26;
+  background: #070d10cc;
+}
+#stash::before, #sound::before, #rank::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+#menu header svg:not(.can) { width: 17px; height: 17px; }
 #stash svg {
   color: var(--gold);
 }
 #stash.new:after {
   content: '';
   position: absolute;
-  left: 30px;
-  top: 8px;
-  width: 9px;
-  height: 9px;
+  right: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
   background: var(--red);
   border-radius: 50%;
   border: 1px solid #210804;
 }
 #title {
   position: absolute;
-  top: max(17%, 146px);
+  top: max(13%, calc(env(safe-area-inset-top) + 88px));
   width: 100%;
   left: 0;
   z-index: 1;
@@ -1556,10 +1572,25 @@ hr {
   font-size: 12px;
   color: var(--ink);
 }
-#rank { position: relative; z-index: 2; flex: none; width: 100%; margin-top: 8px; padding: 7px 11px; border-radius: 9px; background: #000a; border: 1px solid #fff2; }
+#rank {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 6px;
+  width: clamp(110px, 31cqw, 134px);
+  margin-right: 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  line-height: 1;
+}
+#rank .xp { grid-row: 2; grid-column: 1 / -1; height: 4px; }
+#menu #rank i { justify-self: end; font-size: 10px; }
+@media (max-width: 360px) {
+  #menu .coins, #menu .cans-btn { padding-inline: 4px; gap: 3px; font-size: 12px; }
+  #menu #rank { padding-inline: 6px; width: 102px; }
+}
 #rank b, .rank b { font-weight: 400; color: #ffd98a; white-space: nowrap; }
 #rank i, .rank i { font-style: normal; color: #b9c4c6; white-space: nowrap; font-size: 11px; }
-#rank::after { content: '›'; font-size: 17px; line-height: 10px; color: #b9c4c6; }
 #panel .rank { width: 70cqw; margin: 8px auto 0; }
 .xp { flex: 1; display: block; height: 7px; border-radius: 4px; background: #ffffff24; overflow: hidden; }
 .xp u { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #d8842a, #ffd45e); }

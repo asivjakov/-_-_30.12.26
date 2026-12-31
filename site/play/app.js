@@ -5,7 +5,7 @@ let scr = 'menu',
   ended = false,
   ready = false;
 const sounds = {};
-for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar', 'kick', 'stomp']) sounds[name] = new Audio('art/' + name + '.wav');
+for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar', 'kick', 'stomp', 'leshy']) sounds[name] = new Audio('art/' + name + '.wav');
 sounds.wind.loop = true;
 sounds.wind.volume = 0.52;
 function sound(name) {
@@ -28,6 +28,7 @@ function prepareScares(area) {
   } catch { return; }
   const clips = area === 'snow'
     ? ['frost','sled','skier','bigfoot','bear','pyro','firework','cracker','maiden','janitor']
+    : area === 'forest' ? ['runner','yaga','hunter','cannibal','wolf','werewolf','leshy','vagrant']
     : ['runner','babka','fat'];
   if (area === 'alley') clips.push('courier','pack','cop');
   if (area === 'alley' || area === 'snow') clips.push('superBabka','drunk');
@@ -682,6 +683,9 @@ function loop(n) {
     if (game.state === 'run' && before < game.whistleAt && game.t >= game.whistleAt) sound('whistle');
     if (game.state === 'run' && game.roarAt > before) sound('roar');
     if (game.state === 'run' && game.stomp?.at > before) sound('stomp');
+    if (game.hunterShot?.at > before) sound('shot');
+    if (game.curseUntil > before+5) sound('leshy');
+    if (game.stunUntil > before+1) fireOn(false);
     if (game.kick?.at > before) {
       fireOn(false);
       sound('kick');

@@ -221,7 +221,7 @@ test('Every level is a little harder than the previous one and matches the app',
 test('Side routes keep independent progress and leave the campaign intact', () => {
   const { run, load } = model({ unlocked: 7, best: { 0: 12 } });
   for (const id of ['snow', 'forest']) {
-    assert.equal(run(`routes.${id}.levels.length`), id === 'snow' ? 30 : 5);
+    assert.equal(run(`routes.${id}.levels.length`), 30);
     assert.equal(run(`progress('${id}').unlocked`), 1);
     assert.ok(run(`routes.${id}.levels.every((l,i) => l.area === '${id}' && l.index === i &&
       new Game(l,false,WEAP[0]).lv === l)`));
@@ -298,8 +298,8 @@ test('Pyro replaces the courier in winter, other routes keep their thresholds', 
     }))
   `)) {
     assert.equal(pyro, area === 'snow' && index >= 9, area + ' pyro ' + index);
-    assert.equal(courier, area !== 'snow' && index >= 9, area + ' courier ' + index);
-    assert.equal(superGranny, index >= 15, area + ' granny ' + index);
+    assert.equal(courier, area === 'alley' && index >= 9, area + ' courier ' + index);
+    assert.equal(superGranny, area !== 'forest' && index >= 15, area + ' granny ' + index);
   }
 });
 
@@ -931,7 +931,7 @@ test('Winter health changes preserve the other routes and untouched enemies', ()
     const levels = run(`routes.${area}.levels.map(spawnedHP)`);
     levels.forEach((hp,i) => {
       const snow = area === 'snow';
-      assert.equal(hp.walker, snow ? 5+Math.floor(i/10) : 2+Math.floor(i/5));
+      assert.equal(hp.walker, area==='forest' ? 8+Math.floor(i/8) : snow ? 5+Math.floor(i/10) : 2+Math.floor(i/5));
       if (hp.fat) assert.equal(hp.fat,6+Math.min(12,Math.floor(i/2)));
       if (hp.babka) assert.equal(hp.babka,3+Math.floor(i/5));
       if (hp.courier) assert.equal(hp.courier,2+Math.floor(i/9));
@@ -1005,4 +1005,44 @@ test('Scares distinguish every enemy, seasonal walker, super granny and projecti
   const files=ids.map(id=>fs.readFileSync(path.join(__dirname,'../site/play/art/scares',id+'.wav')));
   assert.equal(new Set(files.map(w=>w.toString('base64'))).size,21);
   for(const w of files) assert.equal(w.toString('ascii',8,12),'WAVE');
+});
+
+test('Forest schedules all five debuts, scales HP and preserves five looping scenes',()=>{
+  const {run}=model();
+  assert.ok(run(`routes.forest.levels.every((lv,i)=>{
+    const g=new Game(lv);g.dist=lv.length;g.spawn();
+    const seen=g.things.filter(t=>!t.coin);
+    return lv.scene===i%5 && lv.index===i &&
+      (!i || lv.length>routes.forest.levels[i-1].length && lv.speed>routes.forest.levels[i-1].speed) &&
+      !seen.some(t=>['babka','fat','cop','courier','drunk'].includes(t.type)) &&
+      Object.entries({yaga:2,cannibal:3,wolf:6,leshy:12,hunter:18}).every(([id,n])=>
+        seen.some(t=>t.type===id)===(i+1>=n));
+  })`));
+});
+test('Wolf transforms once and a slain cannibal releases five enemies in its two lanes',()=>{
+  const {run}=model({mags:{pistol:3}});
+  run(`const g=new Game(routes.forest.levels[5]);g.next=Infinity;
+    const w=g.zombie(18,1,'wolf',4,10);g.things=[w];g.shoot();g.cd=0;g.shoot()`);
+  assert.ok(run("w.type==='werewolf' && w.v===20 && w.hp===8"));
+  assert.ok(run(`const b=g.zombie(19,1,'cannibal',1,21);g.things=[b];g.kill(b);g.kill(b);
+    g.things.length===6 && g.things.slice(1).every(t=>t.type==='vagrant' && t.lane>=1)`));
+});
+test('Passing Leshy protects new arrivals from gunfire, hunter and volley for five seconds',()=>{
+  const {run}=model({mags:{pistol:3},powers:{volley:1}});
+  run(`const g=new Game(routes.forest.levels[11]);g.next=Infinity;
+    g.things=[g.zombie(PZ+.05,0,'leshy',3,12)];g.update(.01);
+    const z=g.zombie(17,1,'walker',1,9);g.things=[z];g.shoot();
+    g.shootHunter(g.zombie(28,1,'hunter',3,11))`);
+  assert.ok(run("g.curseUntil===g.t+5 && z.hp===9 && z.dieT<0 && !g.usePower('volley')"));
+  assert.ok(run("g.t=g.curseUntil;g.usePower('volley') && z.dieT===0"));
+});
+test('Hunter hits the closest intervening enemy first and stuns an exposed player for one second',()=>{
+  const {run}=model({mags:{pistol:3},powers:{shield:1}});
+  run(`const g=new Game(routes.forest.levels[17]);g.next=Infinity;
+    const h=g.zombie(40,1,'hunter',3,11), a=g.zombie(17,1,'walker',1,8), b=g.zombie(23,1,'walker',1,8);
+    g.things=[a,b,h];g.shootHunter(h)`);
+  assert.ok(run('b.dieT===0 && a.dieT<0 && g.kills===0 && !g.stunUntil'));
+  assert.ok(run(`g.things=[h];g.shootHunter(h);g.move(1);g.shoot();
+    g.stunUntil===1 && g.lane===1 && g.lastShot<0 && !g.usePower('shield')`));
+  assert.ok(run("g.t=1;g.move(1);g.shoot();g.lane===2 && g.lastShot===1 && g.usePower('shield')"));
 });

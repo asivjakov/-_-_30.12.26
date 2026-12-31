@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'woods', 'witch', 'wolves', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -365,7 +365,53 @@ function drawPile(stage, x, y, width) {
   const h = width * sh / sw;
   ctx.drawImage(art.snowman, sx, sy, sw, sh, x-width/2, y-h, width, h);
 }
+const woodland = {
+  yaga: ['witch',0,484], hunter:['witch',490,534],
+  wolf:['wolves',0,510], werewolf:['wolves',514,510],
+  cannibal:['woods',0,477], leshy:['woods',493,507],
+};
+function forestSprite(type, frame, w, h) {
+  const [name, top, height] = woodland[type];
+  ctx.drawImage(art[name],frame*256+2,top,252,height,-w/2,-h,w,h);
+}
+function forestEffects(g, depth, xAt, yAt, unit) {
+  ctx.save();
+  const shot = g.hunterShot;
+  if (shot && g.t-shot.at < .17) {
+    const d = depth(shot.from-g.dist);
+    const target = shot.to ? depth(Math.max(PZ,shot.to-g.dist)) : 1;
+    const x = xAt(shot.x,d), y = yAt(d)-unit*d*.92;
+    line(x,y,xAt(shot.x,target),yAt(target)-unit*target*.63,'#ffb048',4);
+    disc(x,y,W*.043,W*.043,'#fff2bb');
+  }
+  if (g.t < g.curseUntil) {
+    const age = 5-(g.curseUntil-g.t);
+    const reach = cl(age*4)*cl((1.9-age)*3);
+    if (reach>0) {
+      ctx.save();
+      ctx.translate(W*(.5+g.curseSide*(.85-.44*reach)),H*.4);
+      ctx.rotate(-g.curseSide*.23 + .035*Math.sin(age*20));
+      ctx.drawImage(art.woods,2,493,252,239,-W*.35,-W*.32,W*.7,W*.68);
+      ctx.restore();
+    }
+  }
+  const stunned = g.t < g.stunUntil;
+  if (stunned || g.t < g.curseUntil) {
+    const left = (stunned ? g.stunUntil : g.curseUntil) - g.t;
+    ctx.fillStyle = stunned ? '#dd602a35' : '#63882522';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#090f0cee';
+    ctx.fillRect(W*.11,H*.255,W*.78,W*.09);
+    ctx.fillStyle = stunned ? '#ffb280' : '#caff90';
+    ctx.font = 'bold ' + W*.036 + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText((stunned ? 'ОГЛУШЕНИЕ' : 'ЗОМБИ НЕУЯЗВИМЫ') + ' · ' + left.toFixed(1) + ' С',W/2,H*.255+W*.06);
+    ctx.fillRect(W*.11,H*.255+W*.09,W*.78*left/(stunned?1:5),2);
+  }
+  ctx.restore();
+}
 function enemyGait(type, location) {
+  if (type === 'vagrant') return gaits.walker;
   if (type === 'walker' && location === 'forest') return gaits.forestWalker;
   if (type === 'walker' && location === 'snow') return gaits.snowWalker;
   return type === 'courier' ? gaits.runner : gaits[type];
@@ -373,6 +419,16 @@ function enemyGait(type, location) {
 function drawEnemy(th, t, h, width, shot, location) {
   if (th.type === 'skier') return drawSkier(th, t, h);
   if (th.type === 'sled') return drawSled(th, t, h * .74);
+  if (woodland[th.type]) {
+    const phase = (t * Math.min(2.6,.7+th.v*.07)+th.seed)*4;
+    ctx.globalAlpha *= 1-cl(th.dieT/.5);
+    disc(0,0,width*.37,h*.04,'#0009');
+    ctx.rotate(.035*Math.sin(phase*Math.PI/2)+cl(th.dieT/.5)*1.3);
+    const rise = .015*Math.sin(phase*Math.PI);
+    ctx.translate(0,h*rise);
+    forestSprite(th.type,Math.floor(phase)&3,th.fat ? width : h*(th.type === 'werewolf' ? .65 : .5),h*(1+th.hitT));
+    return;
+  }
   const gait = enemyGait(th.type, location),
     death = cl(th.dieT / 0.5);
   const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
@@ -984,6 +1040,28 @@ function world(g) {
       drawSideKick(frame, 0, 0, unit * d * (1 + .19 * (z-PZ)/9), -Math.sign(th.x));
     } else {
       const h = unit * d * (th.type === 'bear' ? 1 : th.fat ? 1.5 : 1.19);
+      if (th.aim > 0 && th.dieT<0) {
+        const endX=xAt(th.x,1)-x, endY=yAt(1)-y;
+        line(0,0,endX,endY,'#ff372d55',W*.13);
+        line(0,-h*.75,endX,endY-unit*.6,'#ff7064',2);
+      }
+      if (th.emerged != null) {
+        const u=cl((g.t-th.emerged)/.32);
+        ctx.translate((xAt(th.origin,d)-x)*(1-u),0);
+        ctx.scale(.35+.65*u,.35+.65*u);
+      }
+      if (g.t<g.curseUntil && th.dieT<0) {
+        ctx.strokeStyle='#b9ff6ec9';
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.ellipse(0,-h*.51,h*.38,h*.56,0,0,tau);
+        ctx.stroke();
+      }
+      if (th.changedAt != null && g.t-th.changedAt < .32) {
+        const u = (g.t-th.changedAt)/.32;
+        disc(0,-h*.55,h*.46,h*.56,'rgba(255,118,22,'+(.78*(1-u))+')');
+        ctx.scale(1+u*.16,1+u*.16);
+      }
       drawEnemy(th, g.t + g.extraStride, h, th.type === 'bear' ? h : th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery, location);
     }
     ctx.restore();
@@ -1116,6 +1194,7 @@ function world(g) {
     ctx.fillStyle = '#fff6';
     ctx.fill();
   }
+  if (location==='forest' && g.state==='run') forestEffects(g,depth,xAt,yAt,unit);
   if (g.state === 'run' && g.t < g.laneLockUntil) {
     const left = g.laneLockUntil - g.t;
     ctx.save();
@@ -1260,6 +1339,14 @@ function scream(t, w, h, killer, location) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
+  if (woodland[killer]) {
+    const size = w*(1.55+cl(t/.25)*.87);
+    ctx.save();
+    ctx.translate(w/2+shake,h*.08);
+    ctx.drawImage(art[woodland[killer][0]],2,woodland[killer][1],252,300,-size/2,0,size,size*1.2);
+    ctx.restore();
+    return;
+  }
   if (killer === 'cracker' || killer === 'firework') {
     const y = h * (killer === 'cracker' ? .81 : .48);
     const r = h * (.05 + 1.3 * t);

@@ -241,6 +241,8 @@ class Game {
       kills: 0,
       state: 'run',
       things: [],
+      encounters: lv.area === 'forest' ? forestEncounters(lv.index+1) : [],
+      curseUntil: 0, stunUntil: 0, hunterShot: null,
       next: 34,
       delivery: null,
       snowballs: [],
@@ -280,7 +282,8 @@ class Game {
     return end ? Math.max(0, end + powerCooldown - this.t) : 0;
   }
   usePower(id) {
-    if (this.demo || this.state !== 'run' || !powerIds.includes(id) ||
+    if (id === 'volley' && this.t < this.curseUntil) return false;
+    if (this.t < this.stunUntil || this.demo || this.state !== 'run' || !powerIds.includes(id) ||
         charges(id) < 1 || this.powerWait(id) > 0) return false;
     SV.powers[id]--;
     save();
@@ -289,7 +292,7 @@ class Game {
     if (id === 'slow' && !this.delivery?.launched) this.delivery = null;
     if (id === 'volley') {
       this.volleyX = laneX(this.lane);
-      for (const th of this.things) {
+      for (const th of this.things.slice()) {
         if (th.coin || th.dieT >= 0 || th.wz < this.dist + PZ - 0.3) continue;
         if (Math.abs(th.x - this.volleyX) <= (th.fat ? 1 : 0.9)) {
           th.hp = 0;
@@ -301,13 +304,25 @@ class Game {
     vib(35);
     return true;
   }
-  kill(enemy) {
+  kill(enemy, credited = true) {
+    if (enemy.dieT >= 0) return;
+    if (enemy.type === 'cannibal') {
+      // Stagger the crowd along the two occupied lanes. Keep the third clear.
+      for (let i=0; i<5; i++) {
+        const lane = enemy.lane + i%2;
+        const child = this.zombie(Math.max(enemy.wz, this.dist+PZ+13)+i*4,lane,'vagrant',3,6);
+        child.emerged = this.t;
+        child.origin = enemy.x;
+        this.things.push(child);
+      }
+    }
     enemy.dieT = 0;
+    if (!credited) return;
     this.kills++;
     this.coins++;
   }
   move(d) {
-    if (this.t < this.laneLockUntil) return;
+    if (this.t < this.stunUntil || this.t < this.laneLockUntil) return;
     if (this.state === 'run') this.lane = Math.max(0, Math.min(2, this.lane + (this.t < this.drunkUntil ? -d : d)));
   }
   die(killer, superBabka = false) {
@@ -483,6 +498,10 @@ class Game {
       const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
       // Screen attacks fly independently of lane-targeted projectiles.
+      if (th.type === 'hunter' && !th.fired && activeDt > 0 && z > PZ) {
+        if (th.aim == null && z-PZ <= closingSpeed*2.15) th.aim = .75;
+        if (th.aim != null && (th.aim -= activeDt) <= 0) this.shootHunter(th);
+      }
       if (th.type === 'bigfoot' && !th.stomped && activeDt > 0 && z > PZ) {
         const approach = (z - PZ) / closingSpeed;
         th.raisingFoot = approach < .78;
@@ -515,7 +534,7 @@ class Game {
       const skiing = th.type === 'skier';
       if (skiing) th.turnWait = Math.max(0, (th.turnWait || 0) - activeDt);
       const canCarve = skiing && !th.turnWait && z < 60 && z > PZ + .5 + closingSpeed * .82;
-      if (activeDt > 0 && (canCarve || (th.type === 'babka' && !th.switched && z < switchAt))) {
+      if (activeDt > 0 && (canCarve || ((th.type === 'babka' || th.type === 'yaga') && !th.switched && z < switchAt))) {
         if (skiing) th.turnWait = .18; // Retry a blocked turn without rolling every frame.
         else th.switched = true;
         const o = [];
@@ -564,6 +583,10 @@ class Game {
         th.taken = true;
         vib([50, 25, 80]);
       }
+      if (th.type === 'leshy' && previousZ > PZ && z <= PZ && activeDt > 0 && this.t >= this.until.shield) {
+        this.curseUntil = this.t + 5;
+        this.curseSide = th.x < this.px ? -1 : 1;
+      }
       // Crossing the entire collision window alive is the only way to signal.
       if (th.type === 'cop' && !th.signalled && z <= PZ - 0.8) {
         th.signalled = true;
@@ -606,7 +629,59 @@ class Game {
       dieT: -1,
     };
   }
+  spawnForest() {
+    const lv = this.lv;
+    const randomLane = () => Math.floor(Math.random()*3);
+    while (this.next < this.dist + 78 && this.next < lv.length-22) {
+      const z = this.next;
+      const due = this.encounters.find(e => e.at <= z);
+      const used = [];
+      if (due) {
+        const {type, speed, hp, interval} = due;
+        const lane = type === 'cannibal' ? Math.floor(Math.random()*2) : randomLane();
+        const enemy = this.zombie(z, lane, type, speed, hp);
+        used.push(lane);
+        if (type === 'cannibal') {
+          enemy.fat = true;
+          enemy.x = enemy.tx = laneX(lane) + .9;
+          used.push(lane+1);
+        }
+        this.things.push(enemy);
+        due.at = z + interval + Math.random()*45;
+        this.encounters.sort((a,b) => a.at-b.at);
+      } else {
+        const lanes = [0,1,2].sort(() => Math.random()-.5);
+        for (const lane of lanes.slice(0, Math.random()<lv.two ? 2 : 1)) {
+          const runner = Math.random() < lv.runner;
+          const hp = runner ? 6 + Math.floor(lv.index/7) : 8 + Math.floor(lv.index/8);
+          this.things.push(this.zombie(z+Math.random()*2,lane,runner?'runner':'walker',
+            runner ? 6 + Math.random()*4 : .9 + Math.random()*1.2, hp));
+          used.push(lane);
+        }
+      }
+      this.coinsAt(z,used);
+      this.next += lv.gap*(.9 + .3*Math.random()) + (due ? 6 : 0);
+    }
+  }
+  shootHunter(hunter) {
+    hunter.fired = true;
+    let target;
+    for (const z of this.things) {
+      if (z.coin || z.dieT >= 0 || z.wz >= hunter.wz || z.wz <= this.dist+PZ) continue;
+      if (Math.abs(z.x-hunter.x) > (z.fat ? 1.65 : .85)) continue;
+      if (!target || z.wz > target.wz) target = z;
+    }
+    this.hunterShot = {at:this.t, x:hunter.x, from:hunter.wz, to:target?.wz};
+    if (target) {
+      if (this.t >= this.curseUntil) this.kill(target, false);
+    } else if (Math.abs(this.px-hunter.x)<.9 && this.t >= this.until.shield) {
+      this.stunUntil = this.t + 1;
+      this.trigger = false;
+      vib(65);
+    }
+  }
   spawn() {
+    if (this.lv.area === 'forest') return this.spawnForest();
     const lv = this.lv,
       R = Math.random;
     const levelNumber = lv.index + 1;
@@ -741,7 +816,7 @@ class Game {
   }
   shoot() {
     const w = this.weapon;
-    if (this.disarmed || this.cd > 0 || this.reload > 0 || this.state !== 'run') return;
+    if (this.t < this.stunUntil || this.disarmed || this.cd > 0 || this.reload > 0 || this.state !== 'run') return;
     if (this.ammo <= 0) {
       this.startReload();
       return;
@@ -768,6 +843,16 @@ class Game {
       }
     }
     if (tg) {
+      if (this.t < this.curseUntil) {
+        this.tracers.push({x:tg.x,z:best,hit:false,age:0});
+        if (!this.ammo) this.startReload();
+        return;
+      }
+      if (tg.type === 'wolf') {
+        tg.type = 'werewolf';
+        tg.v *= 5;
+        tg.changedAt = this.t;
+      }
       if (tg.pile > 0) tg.pile = Math.max(0, tg.pile - w.damage);
       else tg.hp -= w.damage;
       tg.hitT = 0.12;
@@ -786,13 +871,37 @@ class Game {
 }
 
 // Separate routes share the inventory, but never campaign unlocks or records.
-function route(id, title, names, lengths, offset) {
-  const levels = names.map((name, index) => {
-    const base = LV[index * 2 + offset];
-    return { ...base, index, name, area: id, length: lengths[index],
-      speed: base.speed + 0.3, dark: 0.35 + index * 0.12 };
+function forestRoute() {
+  const names = [
+    'Березняк','Гнилая колея','Дом лесника','Глухая чаща','Без вести',
+    'Волчий след','Заросший тракт','Мёртвый ключ','Птичья тишина','Зимовье',
+    'Тёмный лог','Хозяин леса','Гнилой мост','Забытый кордон','Край болота',
+    'Сломанный компас','Звериная тропа','Первый выстрел','Пустая заимка','Красный овраг',
+    'Осиновый крест','Чужие голоса','Волчья яма','Омут','Тридевятое царство',
+    'Ржавый капкан','Последняя просека','Лес без неба','Зов из чащи','Ни тропы, ни следа',
+  ];
+  const lengths = [325,400,465,545,640];
+  const levels = names.map((name,index) => {
+    const base = LV[index < 5 ? index*2+2 : 10+Math.round((index-4)*19/25)];
+    return {...base, index, name, area:'forest', scene:index%5,
+      length:lengths[index] ?? 640+(index-4)*22,
+      speed:index<5 ? base.speed+.3 : 18.5+(index-4)*.31,
+      dark:Math.min(.95,.35+index*.12)};
   });
-  return { title, levels };
+  return {title:'Русский лес',levels};
+}
+// First level, first encounter distance, repeat distance, speed, initial HP.
+const forestEnemies = {
+  yaga: [2,65,195,4,9],
+  cannibal: [3,130,255,.65,21],
+  wolf: [6,90,180,4,10],
+  leshy: [12,185,305,3,12],
+  hunter: [18,235,240,3,11],
+};
+function forestEncounters(n) {
+  return Object.entries(forestEnemies).flatMap(([type,[first,at,interval,speed,hp]]) =>
+    n < first ? [] : [{type,at,interval,speed,hp:hp+Math.floor((n-first)/5)}]
+  ).sort((a,b)=>a.at-b.at);
 }
 // Зимник: 30 уровней. Состав волн первых шести прежний, дальше плавно идёт к концу кампании.
 // Скорость бега и самих зомби растёт на каждом уровне на одинаковую величину
@@ -820,7 +929,7 @@ const routes = {
     'Стужа', 'Забитые окна', 'Остывший котёл', 'Мёртвый эфир', 'Обрыв связи', 'Парад мертвецов',
     'Минус сорок', 'Никого нет дома', 'Чёрный дым', 'Тишина в эфире', 'Гаснущий маяк', 'Вечная зима',
   ]),
-  forest: route('forest', 'Русский лес', ['Березняк','Гнилая колея','Дом лесника','Глухая чаща','Без вести'], [325,400,465,545,640], 2),
+  forest: forestRoute(),
 };
 function progress(area) {
   if (!area || area === 'alley') return SV;

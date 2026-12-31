@@ -194,6 +194,10 @@ const vib = (ms) => {
 
 /* ================= ЛОГИКА ================= */
 const PZ = 2.6;
+const shovelArmor = [0, 1, 2, 4, 6];
+function winterHP(level, first, base, every) {
+  return base + Math.floor((level - first) / every);
+}
 const courierTiming = { aim: 0.52, flight: 0.48, approach: 1.32 };
 const throws = {
   courier: courierTiming,
@@ -336,7 +340,10 @@ class Game {
     if (th.thrown || gap < -.8) return;
     // Once the shovel is cleared, subsequent shots reach the janitor.
     const stage = gap <= 10 ? 4 : gap <= 18 ? 3 : gap <= 28 ? 2 : 1;
-    if (th.pile > 0) th.pile += Math.max(0, stage - th.stage);
+    if (th.pile > 0 && stage > th.stage) {
+      th.pile += shovelArmor[stage] - shovelArmor[th.stage];
+      if (stage === 4) th.hp = Math.min(th.hp, 2);
+    }
     th.stage = Math.max(stage, th.stage);
     if (gap > .5) return;
     th.thrown = true;
@@ -601,11 +608,12 @@ class Game {
     const runnerChance = !lv.area && levelNumber === 2 ? 0.1 : lv.runner;
     const grannyChance = !lv.area && levelNumber === 3 ? 0.05 : lv.babka;
     const heavyStart = lv.area ? 3 : 5;
+    const walkerHP = lv.area === 'snow' ? winterHP(levelNumber, 1, 5, 10) : 2 + Math.floor(lv.index / 5);
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
       if (lv.area === 'snow' && z >= this.frostAt && z < lv.length - 45) {
         const lane = Math.floor(R() * 3);
-        this.things.push(this.zombie(z, lane, 'frost', 4, 3));
+        this.things.push(this.zombie(z, lane, 'frost', 4, winterHP(levelNumber, 1, 8, 10)));
         this.coinsAt(z, [lane]);
         this.frostAt = z + 180 + R() * 40;
         this.next += lv.gap + 22;
@@ -613,7 +621,7 @@ class Game {
       }
       if (lv.area === 'snow' && levelNumber >= 8 && z >= this.bearAt && z < lv.length - 45) {
         const lane = Math.floor(R() * 3);
-        this.things.push(this.zombie(z, lane, 'bear', 7, 4));
+        this.things.push(this.zombie(z, lane, 'bear', 7, winterHP(levelNumber, 8, 14, 10)));
         this.coinsAt(z, [lane]);
         this.bearAt = z + 210 + R() * 35;
         this.next += lv.gap + 14;
@@ -622,7 +630,7 @@ class Game {
       // Always leave the opposite edge out of reach.
       if (lv.area === 'snow' && levelNumber >= 17 && z >= this.maidenAt && z < lv.length - 55) {
         const lane = R() < .5 ? 0 : 2;
-        this.things.push(this.zombie(z, lane, 'maiden', 5, 4));
+        this.things.push(this.zombie(z, lane, 'maiden', 5, 6));
         this.coinsAt(z, [lane]);
         this.maidenAt = z + 300 + R() * 60;
         this.next += lv.gap + 14;
@@ -632,7 +640,7 @@ class Game {
       if (levelNumber >= (lv.area === 'snow' ? 21 : 20) && z >= this.copAt && z < lv.length - 110) {
         const lane = Math.floor(R() * 3);
         this.things.push(lv.area === 'snow'
-          ? this.zombie(z, lane, 'janitor', 2, 2)
+          ? this.zombie(z, lane, 'janitor', 2, 3)
           : this.zombie(z, lane, 'cop', 4.5, 4));
         this.coinsAt(z, [lane]);
         this.copAt = z + 260;
@@ -649,36 +657,38 @@ class Game {
         this.next += lv.gap + 22;
         continue;
       }
-      if (levelNumber >= 10 && z >= this.courierAt && z >= this.nextThrower && z < lv.length - 36) {
+      const ranged = levelNumber >= 10 && z >= this.courierAt && z >= this.nextThrower && z < lv.length - 36;
+      if (ranged && lv.area !== 'snow') {
         const lane = Math.floor(R() * 3);
-        const type = lv.area === 'snow' ? 'pyro' : 'courier';
-        this.things.push(this.zombie(z, lane, type, 7, 2 + Math.floor(lv.index / 9)));
-        if (type === 'pyro') this.crackers.push({ type: 'cracker', wz: z, x: laneX(lane) });
+        this.things.push(this.zombie(z, lane, 'courier', 7, 2 + Math.floor(lv.index / 9)));
         this.coinsAt(z, [lane]);
         this.nextThrower = z + 65;
         this.courierAt = z + 190 + R() * 90;
         this.next += lv.gap + 22;
         continue;
       }
+      let lanes;
       if (levelNumber >= heavyStart && R() < 0.06 + lv.index * 0.012) {
         // Толстый: медленный, живучий, перекрывает два ряда, третий всегда свободен
         const l = R() < 0.5 ? 0 : 1,
-          fat = this.zombie(z, l, lv.area === 'snow' ? 'bigfoot' : 'fat', 0.3 + R() * 0.5, 6 + Math.min(12, Math.floor(lv.index / 2)));
+          hp = lv.area === 'snow' ? winterHP(levelNumber, 3, 14, 4) : 6 + Math.min(12, Math.floor(lv.index / 2)),
+          fat = this.zombie(z, l, lv.area === 'snow' ? 'bigfoot' : 'fat', 0.3 + R() * 0.5, hp);
         fat.fat = true;
         fat.x = fat.tx = (laneX(l) + laneX(l + 1)) / 2;
         this.things.push(fat);
-        this.coinsAt(z, [l, l + 1]);
+        lanes = [l, l + 1];
       } else if (R() < grannyChance) {
         const l = Math.floor(R() * 3);
         const superBabka = levelNumber >= 16 && ++this.grannyCount % 3 === 2;
         const type = lv.area === 'snow' && !superBabka ? 'skier' : 'babka';
         const speed = type === 'skier' ? 5 + R() * 2 : 4 * (.7 + R() * .6);
-        const enemy = this.zombie(z, l, type, speed, 3 + Math.floor(lv.index / 5));
+        const hp = type === 'skier' ? winterHP(levelNumber, 3, 6, 10) : 3 + Math.floor(lv.index / 5);
+        const enemy = this.zombie(z, l, type, speed, hp);
         enemy.superBabka = superBabka;
         this.things.push(enemy);
-        this.coinsAt(z, [l]);
+        lanes = [l];
       } else {
-        const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);
+        lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);
         for (const l of lanes) {
           const f = R() < runnerChance;
           const sled = f && lv.area === 'snow';
@@ -688,12 +698,24 @@ class Game {
               l,
               sled ? 'sled' : f ? 'runner' : 'walker',
               sled ? 13 : f ? 8 * (0.75 + R() * 0.5) : 1.5 * (0.6 + R() * 0.8),
-              f ? 1 + Math.floor(lv.index / 7) : 2 + Math.floor(lv.index / 5),
+              f ? 1 + Math.floor(lv.index / 7) : walkerHP,
             ),
           );
         }
-        this.coinsAt(z, lanes);
       }
+      // Add the pyro to the rolled wave without replacing enemies or closing the escape lane.
+      if (ranged) {
+        const full = lanes.length === 2;
+        const choices = full ? lanes : [0,1,2].filter(l => !lanes.includes(l));
+        const lane = choices[Math.floor(R() * choices.length)];
+        const at = full ? z - 5 : z;
+        this.things.push(this.zombie(at, lane, 'pyro', 7, winterHP(levelNumber, 10, 4, 9)));
+        this.crackers.push({ type: 'cracker', wz: at, x: laneX(lane) });
+        if (!full) lanes.push(lane);
+        this.nextThrower = z + 65;
+        this.courierAt = z + 190 + R() * 90;
+      }
+      this.coinsAt(z, lanes);
       this.next += lv.gap * (0.85 + R() * 0.45);
     }
   }

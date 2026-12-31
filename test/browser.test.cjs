@@ -877,8 +877,8 @@ test('Winter has no cops and replaces them with janitors from 21', () => {
 test('Snow grows in four stages and absorbs even a flare without damage spilling through', () => {
   const {run} = model();
   run(`const g = new Game(routes.snow.levels[20],false,wById('flare'));
-    const j = g.zombie(12,1,'janitor',2,2); g.things=[j];g.next=Infinity;g.ammo=2`);
-  assert.equal(run('[35,25,15,8].map(x=>{g.advanceJanitor(j,x);return j.pile}).join()'),'1,2,3,4');
+    const j = g.zombie(12,1,'janitor',2,3); g.things=[j];g.next=Infinity;g.ammo=2`);
+  assert.equal(run('[35,25,15,8].map(x=>{g.advanceJanitor(j,x);return j.pile}).join()'),'1,2,4,6');
   assert.ok(run('g.shoot(); j.pile===0 && j.hp===2'));
   assert.ok(run('g.cd=0;g.shoot();g.update(.01);j.dieT>=0 && !g.snowman'));
 });
@@ -900,7 +900,7 @@ test('Bigfoot keeps winter heavy stats and collision width, leaving one safe lan
       const b=g.things[0]; g.things=[b]; b.wz=PZ+.1;
       g.lane=lane;g.px=laneX(lane);g.update(.01);return g;
     }`);
-  assert.ok(run('const b=heavyRun(2).things[0]; b.fat && b.hp===7 && b.v===.305*1.02 && b.x===-.9'));
+  assert.ok(run('const b=heavyRun(2).things[0]; b.fat && b.hp===14 && b.v===.305*1.02 && b.x===-.9'));
   assert.equal(run('[0,1,2].map(l=>heavyRun(l).state).join()'),'dead,dead,run');
 });
 test('Bigfoot stomps only once, respecting shield and freeze', () => {
@@ -912,4 +912,65 @@ test('Bigfoot stomps only once, respecting shield and freeze', () => {
   }`);
   assert.ok(run('const g=setup();const first=g.stomp;g.update(.05);first && g.stomp===first && g.lane===1'));
   assert.ok(run("!setup('shield').stomp && !setup('slow').stomp"));
+});
+
+test('Winter health changes preserve the other routes and untouched enemies', () => {
+  const {run} = model();
+  run(`let seed=77;
+    Math.random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296;
+    function spawnedHP(lv) {
+      const byType = {};
+      for (let i=0; i<80; i++) {
+        const g=new Game(lv);
+        g.dist=lv.length;
+        g.spawn();
+        for (const z of g.things) if (!z.coin) byType[z.type]=z.hp;
+      }
+      return byType;
+    }`);
+  for (const area of ['alley','sand','forest','snow']) {
+    const levels = run(`routes.${area}.levels.map(spawnedHP)`);
+    levels.forEach((hp,i) => {
+      const snow = area === 'snow';
+      assert.equal(hp.walker, snow ? 5+Math.floor(i/10) : 2+Math.floor(i/5));
+      if (hp.fat) assert.equal(hp.fat,6+Math.min(12,Math.floor(i/2)));
+      if (hp.babka) assert.equal(hp.babka,3+Math.floor(i/5));
+      if (hp.courier) assert.equal(hp.courier,2+Math.floor(i/9));
+      if (hp.drunk) assert.equal(hp.drunk,4);
+      if (!snow) return;
+      assert.equal(hp.frost,8+Math.floor(i/10));
+      if (i>=16) assert.equal(hp.maiden,6);
+      if (i>=20) assert.equal(hp.janitor,3);
+      if (i>=2) {
+        assert.equal(hp.bigfoot,14+Math.floor((i-2)/4));
+        assert.equal(hp.skier,6+Math.floor((i-2)/10));
+      }
+      if (i>=7) assert.equal(hp.bear,14+Math.floor((i-7)/10));
+      if (i>=9) assert.equal(hp.pyro,4+Math.floor((i-9)/9));
+      if (i>=1) assert.equal(hp.sled,1+Math.floor(i/7));
+    });
+  }
+});
+
+test('Pyro joins a complete winter wave without changing its rolls or blocking all lanes', () => {
+  const {run}=model();
+  run(`function wave(roll, two, runner, babka, withPyro) {
+    Math.random=()=>roll;
+    const g=new Game({...routes.snow.levels[9], two, runner, babka});
+    g.next=160; g.dist=83; g.frostAt=g.bearAt=Infinity;
+    g.courierAt=withPyro ? 160 : Infinity;
+    g.spawn();
+    return g;
+  }`);
+  for (const params of ['.1,1,1,1','.5,0,0,1','.5,1,1,0','.5,1,0,0','.5,0,0,0']) {
+    assert.ok(run(`(() => {
+      const g=wave(${params},true), ref=wave(${params},false);
+      const p=g.things.find(t=>t.type==='pyro');
+      const other=g.things.filter(t=>!t.coin && t!==p);
+      const used=new Set(g.things.filter(t=>!t.coin).flatMap(t=>t.fat?[t.lane,t.lane+1]:[t.lane]));
+      return p && JSON.stringify(other)===JSON.stringify(ref.things.filter(t=>!t.coin)) &&
+        used.size===2 && g.crackers[0].x===p.x && g.crackers[0].wz===p.wz &&
+        g.things.filter(t=>t.coin).every(t=>!used.has(t.lane)) && g.next===ref.next;
+    })()`),params);
+  }
 });

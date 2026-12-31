@@ -428,8 +428,9 @@ function drawEnemy(th, t, h, width, shot, location) {
   if (gait === gaits.janitor) {
     drawPose(gait, index, h, h);
     if (th.pile && th.dieT < 0) {
-      const size = h * (.37 + th.pile * .055);
-      drawPile(th.pile, 0, h*.045, size);
+      const stage = shovelArmor.findIndex(armor => armor >= th.pile);
+      const size = h * (.37 + stage * .055);
+      drawPile(stage, 0, h*.045, size);
     }
     return;
   }

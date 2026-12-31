@@ -17,7 +17,7 @@ function sound(name) {
 // Unlock on the start gesture. Keep decoded clips ready for the first frame of the scare.
 let scareContext;
 const scareClips = new Map();
-const scareUrl = id => 'art/scares/' + id + '.wav?v=2';
+const scareUrl = id => 'art/scares/' + id + (id === 'walker' ? '.wav?v=3' : '.wav?v=2');
 function prepareScares(area) {
   if (!SV.sound) return;
   const AudioAPI = window.AudioContext || window.webkitAudioContext;
@@ -41,12 +41,21 @@ function prepareScares(area) {
       .catch(() => scareClips.delete(id));
   }
 }
+let activeScare;
+function stopScare() {
+  if (!activeScare) return;
+  if (activeScare.pause) activeScare.pause();
+  else activeScare.stop();
+  activeScare = null;
+}
 function playScare(id) {
+  stopScare();
   if (!SV.sound) return;
   const clip = scareClips.get(id);
   if (!clip || scareContext.state !== 'running') {
     const key = 'scare-' + id;
     sounds[key] ??= new Audio(scareUrl(id));
+    activeScare = sounds[key];
     sound(key);
     return;
   }
@@ -54,6 +63,7 @@ function playScare(id) {
   source.buffer = clip;
   source.connect(scareContext.destination);
   source.start();
+  activeScare = source;
 }
 function wind() {
   if (SV.sound && scr === 'game' && !paused && game?.state === 'run') sounds.wind.play().catch(() => {});
@@ -66,6 +76,7 @@ function shoot() {
   if (game.ammo < before) sound('shot');
 }
 function show(s) {
+  stopScare();
   scr = s;
   for (const [id, key] of Object.entries({
     menu: 'menu',

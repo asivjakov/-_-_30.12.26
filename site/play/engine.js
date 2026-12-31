@@ -436,8 +436,12 @@ class Game {
       }
       // Count down to the near edge of the hitbox, even on the fastest levels.
       const switchAt = th.superBabka ? PZ + 0.5 + closingSpeed * 0.48 : lv.speed * 2 + 8;
-      if (activeDt > 0 && th.type === 'babka' && !th.switched && z < switchAt) {
-        th.switched = true;
+      const skiing = th.type === 'skier';
+      if (skiing) th.turnWait = Math.max(0, (th.turnWait || 0) - activeDt);
+      const canCarve = skiing && !th.turnWait && z < 60 && z > PZ + .5 + closingSpeed * .82;
+      if (activeDt > 0 && (canCarve || (th.type === 'babka' && !th.switched && z < switchAt))) {
+        if (skiing) th.turnWait = .18; // Retry a blocked turn without rolling every frame.
+        else th.switched = true;
         const o = [];
         for (const d of [-1, 1]) {
           const nl = th.lane + d;
@@ -455,9 +459,20 @@ class Game {
             ? this.lane
             : o[Math.floor(Math.random() * o.length)];
           th.tx = laneX(th.lane);
+          if (skiing) {
+            th.turnFrom = th.x;
+            th.turnProgress = 0;
+            th.turnWait = .76 + Math.random() * .18;
+          }
         }
       }
-      th.x += (th.tx - th.x) * Math.min(1, activeDt * (th.superBabka ? 12 : 3.5));
+      if (skiing && th.turnProgress < 1) {
+        const u = th.turnProgress = Math.min(1, th.turnProgress + activeDt / .48);
+        th.x = th.turnFrom + (th.tx - th.turnFrom) * u * u * (3 - 2 * u);
+        th.bank = (th.tx - th.turnFrom) / 1.8 * 4 * u * (1 - u);
+      } else if (!skiing) {
+        th.x += (th.tx - th.x) * Math.min(1, activeDt * (th.superBabka ? 12 : 3.5));
+      }
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (this.t >= this.until.shield && previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
         this.die(th.type);
@@ -569,10 +584,12 @@ class Game {
         this.coinsAt(z, [l, l + 1]);
       } else if (R() < grannyChance) {
         const l = Math.floor(R() * 3);
-        const granny = this.zombie(z, l, 'babka', 4 * (0.7 + R() * 0.6), 3 + Math.floor(lv.index / 5));
-        // Same sprite, hit points and running speed. Only the lane change differs.
-        granny.superBabka = levelNumber >= 16 && ++this.grannyCount % 3 === 2;
-        this.things.push(granny);
+        const superBabka = levelNumber >= 16 && ++this.grannyCount % 3 === 2;
+        const type = lv.area === 'snow' && !superBabka ? 'skier' : 'babka';
+        const speed = type === 'skier' ? 5 + R() * 2 : 4 * (.7 + R() * .6);
+        const enemy = this.zombie(z, l, type, speed, 3 + Math.floor(lv.index / 5));
+        enemy.superBabka = superBabka;
+        this.things.push(enemy);
         this.coinsAt(z, [l]);
       } else {
         const lanes = [0, 1, 2].sort(() => R() - 0.5).slice(0, R() < lv.two ? 2 : 1);

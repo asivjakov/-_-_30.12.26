@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -226,6 +226,7 @@ function line(x, y, u, v, c, width) {
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
   bear: { sheet: 'bear', columns: 2, order: [0,1,2,3] },
+  skier: { sheet: 'skier', columns: 4, order: [0,1,2,3,4,5,6,7] },
   pyro: { sheet: 'pyro', columns: 4, feet: [.935,.95,.965,.955,.965,.955,.95,.965], order: [0,1,2,3,4,5,6,7] },
   frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
   drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
@@ -252,7 +253,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.skier || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h * (gait.feet?.[index] ?? 1),
     width,
     h,
@@ -317,7 +318,36 @@ function drawSled(th, t, h) {
   ctx.rotate(.035 * Math.sin(phase * .48) + death * 1.6);
   ctx.drawImage(art.sled, -w / 2, -h, w, h);
 }
+function drawSkier(th, t, h) {
+  const phase = th.seed + (t - Math.max(0, th.dieT)) * (.6 + th.v * .095);
+  const stride = Math.sin(phase * tau), bank = th.bank || 0;
+  const death = cl(th.dieT / .5);
+  ctx.globalAlpha *= 1 - death;
+  disc(0, -h * .06, h * .21, h * .036, '#091626aa');
+  for (const side of [-1, 1]) {
+    const x = h * side * .06;
+    line(x, -h * .06, x - h * bank * .21, -h * .28, '#a3c4db66', h * .015);
+    for (let i = 0; i < 10; i++) {
+      const u = (phase * 3 + i * .618) % 1;
+      const drift = side * (.09 + .08 * (i % 3)) - bank * .25;
+      disc(x + h * u * drift, -h * (.04 + .14 * u + .035 * Math.sin(u * Math.PI)),
+        h * .016 * (1 - u), h * .009, '#ecfaffad');
+    }
+  }
+  ctx.translate(0, h * (.012 + th.hitT * .12));
+  // Lean over the planted ski without lifting the ski tips off the snow.
+  ctx.transform(1, 0, -.19 * bank - .032 * stride, 1 - .04 * Math.abs(bank), 0, 0);
+  ctx.rotate(death * 1.3);
+  const frame = pose(gaits.skier, phase);
+  drawPose(gaits.skier, frame, h, h * .75);
+  if (th.hitT > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha *= .7;
+    drawPose(gaits.skier, frame, h, h * .75);
+  }
+}
 function drawEnemy(th, t, h, width, shot) {
+  if (th.type === 'skier') return drawSkier(th, t, h);
   if (th.type === 'sled') return drawSled(th, t, h * .74);
   const gait = th.type === 'courier' ? gaits.runner : gaits[th.type],
     death = cl(th.dieT / 0.5);
@@ -1230,7 +1260,7 @@ function scream(t, w, h, killer) {
     ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
     return;
   }
-  if (killer === 'courier' || killer === 'drunk' || killer === 'frost' || killer === 'pyro') {
+  if (killer === 'courier' || killer === 'drunk' || killer === 'frost' || killer === 'pyro' || killer === 'skier') {
     const portrait = art[killer + 'Face'];
     const width = Math.max(w + 18, h / 1.5) * (1 + t * .6);
     ctx.drawImage(portrait, (w - width) / 2 + shake, (h - width * 1.5) * .22, width, width * 1.5);

@@ -589,7 +589,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   for (const file of ['engine.js','scene.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
-    fat:'heavy', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
+    fat:'heavy', skier:'skierFace', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
   for (const name of Object.values(portraits)) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
     vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);
@@ -768,4 +768,37 @@ test('Firework aims like a courier and hits only its original lane', () => {
     run('for(let i=0;i<105;i++)g.update(.01)');
     assert.equal(run('g.killer || g.state'),dodge?'run':'firework');
   }
+});
+
+test('Winter replaces only ordinary grannies with skiers from level 3', () => {
+  const {run} = model();
+  assert.ok(run(`Object.values(routes).every(route => route.levels.every(lv => {
+    Math.random = () => .5;
+    const g = new Game({...lv, babka: lv.babka > 0 ? 1 : 0});
+    g.dist = lv.length;
+    g.spawn();
+    return g.things.some(z => z.type === 'skier') === (lv.area === 'snow' && lv.index >= 2)
+      && !g.things.some(z => lv.area === 'snow' && z.type === 'babka' && !z.superBabka);
+  }))`));
+});
+test('Skier carves repeatedly, freezes mid-turn and holds the final approach', () => {
+  for (const index of [2,29]) {
+    const {run} = model();
+    run(`Math.random = () => .5;
+      const g=new Game(routes.snow.levels[${index}]), s=g.zombie(60,0,'skier',6,3);
+      g.things=[s]; g.next=Infinity; g.until.shield=10;
+      function advance(n){while(n--)g.update(.01)}
+      advance(20);`);
+    assert.ok(run('s.x > -1.8 && s.x < 0 && s.bank > 0'));
+    assert.ok(run('const x=s.x; g.until.slow=g.t+.11; advance(10); s.x===x'));
+    assert.ok(run('advance(85); s.lane===2 && s.x>0'));
+    assert.ok(run('while(s.wz-g.dist>PZ+6)advance(1);const last=s.lane;advance(25);s.lane===last'));
+  }
+});
+test('Skier waits when the adjacent lane is occupied by a heavy', () => {
+  const {run}=model();
+  assert.ok(run(`const g=new Game(routes.snow.levels[3]),s=g.zombie(46,2,'skier',6,3);
+    const heavy=g.zombie(46,0,'fat',.5,8); heavy.fat=true;
+    g.things=[s,heavy];g.next=Infinity;g.update(.05);
+    s.lane===2 && s.x===1.8`));
 });

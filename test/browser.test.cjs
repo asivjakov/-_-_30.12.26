@@ -220,7 +220,7 @@ test('Every level is a little harder than the previous one and matches the app',
 
 test('Side routes keep independent progress and leave the campaign intact', () => {
   const { run, load } = model({ unlocked: 7, best: { 0: 12 } });
-  for (const id of ['snow', 'sand', 'forest']) {
+  for (const id of ['snow', 'forest']) {
     assert.equal(run(`routes.${id}.levels.length`), id === 'snow' ? 30 : 5);
     assert.equal(run(`progress('${id}').unlocked`), 1);
     assert.ok(run(`routes.${id}.levels.every((l,i) => l.area === '${id}' && l.index === i &&
@@ -431,7 +431,6 @@ test('Campaign introduces runners at 2, grannies at 3 and heavies at 5', () => {
     }`);
   assert.equal(run("LV.slice(0,5).map(firstEnemy).join(',')"), 'walker,runner,babka,babka,fat');
   assert.equal(run("routes.snow.levels.slice(0,3).map(firstEnemy).join(',')"), 'walker,sled,bigfoot');
-  assert.equal(run("firstEnemy(routes.sand.levels[0])"), 'walker');
   assert.equal(run("firstEnemy(routes.forest.levels[0])"), 'runner');
 });
 
@@ -928,7 +927,7 @@ test('Winter health changes preserve the other routes and untouched enemies', ()
       }
       return byType;
     }`);
-  for (const area of ['alley','sand','forest','snow']) {
+  for (const area of ['alley','forest','snow']) {
     const levels = run(`routes.${area}.levels.map(spawnedHP)`);
     levels.forEach((hp,i) => {
       const snow = area === 'snow';

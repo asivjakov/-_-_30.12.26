@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -226,6 +226,7 @@ function line(x, y, u, v, c, width) {
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
   bear: { sheet: 'bear', columns: 2, order: [0,1,2,3] },
+  maiden: { sheet: 'maiden', columns: 4, order: [0,1,2,3,4,5,6,7] },
   skier: { sheet: 'skier', columns: 4, order: [0,1,2,3,4,5,6,7] },
   pyro: { sheet: 'pyro', columns: 4, feet: [.935,.95,.965,.955,.965,.955,.95,.965], order: [0,1,2,3,4,5,6,7] },
   frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
@@ -253,7 +254,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.skier || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h * (gait.feet?.[index] ?? 1),
     width,
     h,
@@ -871,6 +872,47 @@ function drawRouteFallback(location, travel, lane, bob, level = 0) {
   ctx.restore();
 }
 
+// The standing foot stays planted as the other boot swings toward the belt.
+function drawSideKick(frame, x, y, height, side) {
+  const img = art.kick, cell = img.width / 2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(side, 1);
+  disc(0, 0, height * .16, height * .028, '#02071299');
+  ctx.rotate([0, .06, .16, .21][frame]);
+  const foot = [.21, .22, .26, .26][frame];
+  ctx.drawImage(img, (frame % 2) * cell + 1, (frame >> 1) * cell + 1,
+    cell - 2, cell - 2, -foot * height, -height, height, height);
+  ctx.restore();
+}
+
+function drawDisarm(g, unit, xAt, py) {
+  const age = g.t - g.kick.at;
+  if (age > 1.8) return;
+  const side = Math.sign(g.kick.playerX - g.kick.x);
+  const x = xAt(g.kick.x, 1), belt = xAt(g.kick.playerX, 1);
+  ctx.save();
+  if (age < .4) {
+    const u = age / .4;
+    ctx.globalAlpha = cl((1 - u) * 2);
+    drawSideKick(age < .12 ? 3 : age < .21 ? 2 : age < .29 ? 1 : 0,
+      x - side * unit * .12 * u, py + unit * .7 * u * u, unit * (1 + .35 * u), side);
+    ctx.save();
+    ctx.translate(belt + side * unit * 1.6 * u, py - unit * (.49 + 1.9*u - 2.8*u*u));
+    ctx.rotate(side * u * tau);
+    drawHeldGun(g.weapon, unit * 1.65, 0);
+    ctx.restore();
+  }
+  ctx.globalAlpha = cl((1.8 - age) * 3);
+  ctx.fillStyle = '#19080bda';
+  ctx.fillRect(W*.11, H*.37, W*.78, W*.1);
+  ctx.fillStyle = '#ffac84';
+  ctx.font = 'bold ' + W*.037 + 'px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ОРУЖИЕ ВЫБИТО ДО ФИНИША', W/2, H*.37+W*.064);
+  ctx.restore();
+}
+
 function world(g) {
   const cycle = (g.t - g.endT) * cl(1.36 + g.lv.speed * 0.04, 1.7, 2.25),
     stride = cycle * tau,
@@ -949,6 +991,10 @@ function world(g) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('★', 0, 0);
+    } else if (th.type === 'maiden' && !g.disarmed && th.dieT < 0 && g.t >= g.until.slow &&
+        g.t >= g.until.shield && z > PZ && z < PZ + 9 && Math.abs(th.x - g.px) < 2.7) {
+      const frame = z - PZ > 6 ? 0 : z - PZ > 3 ? 1 : 2;
+      drawSideKick(frame, 0, 0, unit * d * (1 + .19 * (z-PZ)/9), -Math.sign(th.x));
     } else {
       const h = unit * d * (th.type === 'bear' ? 1 : th.fat ? 1.5 : 1.19);
       drawEnemy(th, g.t + g.extraStride, h, th.type === 'bear' ? h : th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery);
@@ -988,11 +1034,12 @@ function world(g) {
   const handX = unit * 0.185,
     handY = unit * (-0.88 - 0.022 * recoil);
   ctx.translate(handX, handY);
-  drawHeldGun(g.weapon, unit, recoil);
+  if (!g.disarmed) drawHeldGun(g.weapon, unit, recoil);
   ctx.restore();
   const mx = pivotX + handX * Math.cos(lean) - handY * Math.sin(lean),
     my = pivotY + handX * Math.sin(lean) + handY * Math.cos(lean);
   shots(g, mx, my, unit, depth, xAt, yAt);
+  if (g.kick) drawDisarm(g, unit, xAt, py);
   if (shot?.launched) {
     const u = cl((shot.age - shot.aim) / shot.flight);
     const d = depth(PZ + shot.distance * (1 - u));
@@ -1260,7 +1307,7 @@ function scream(t, w, h, killer) {
     ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
     return;
   }
-  if (killer === 'courier' || killer === 'drunk' || killer === 'frost' || killer === 'pyro' || killer === 'skier') {
+  if (killer === 'courier' || killer === 'drunk' || killer === 'frost' || killer === 'pyro' || killer === 'skier' || killer === 'maiden') {
     const portrait = art[killer + 'Face'];
     const width = Math.max(w + 18, h / 1.5) * (1 + t * .6);
     ctx.drawImage(portrait, (w - width) / 2 + shake, (h - width * 1.5) * .22, width, width * 1.5);

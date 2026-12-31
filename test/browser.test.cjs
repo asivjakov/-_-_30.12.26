@@ -589,7 +589,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   for (const file of ['engine.js','scene.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
-    fat:'heavy', skier:'skierFace', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
+    fat:'heavy', maiden:'maidenFace', skier:'skierFace', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
   for (const name of Object.values(portraits)) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
     vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);
@@ -801,4 +801,35 @@ test('Skier waits when the adjacent lane is occupied by a heavy', () => {
     const heavy=g.zombie(46,0,'fat',.5,8); heavy.fat=true;
     g.things=[s,heavy];g.next=Infinity;g.update(.05);
     s.lane===2 && s.x===1.8`));
+});
+
+test('Snow Maiden appears on outer lanes only in winter from level 17', () => {
+  const {run}=model();
+  assert.ok(run(`Object.values(routes).every(route=>route.levels.every(lv=>{
+    const g=new Game(lv);g.dist=lv.length;g.spawn();
+    const maidens=g.things.filter(t=>t.type==='maiden');
+    return !!maidens.length === (lv.area==='snow' && lv.index>=16) && maidens.every(t=>t.lane!==1);
+  }))`));
+});
+test('A kick from either side blocks every shot until restart but leaves powers and upgrades intact', () => {
+  for (const lane of [0,2]) {
+    const {run}=model({mags:{pistol:4},powers:{magnet:1},upgrades:{pistol:{mag:2}}});
+    run(`const g=new Game(routes.snow.levels[16]);g.next=Infinity;
+      g.things=[g.zombie(PZ+.3,${lane},'maiden',5,4)];
+      g.update(.05)`);
+    assert.ok(run('g.disarmed && g.kick && g.state==="run"'));
+    assert.ok(run(`g.move(1);g.trigger=true;g.shoot();g.t+=10;g.update(.05);
+      g.lane===2 && g.ammo===g.weapon.mag && magsOf("pistol")===4 && g.usePower("magnet")`));
+    assert.ok(run(`const fresh=new Game(g.lv);fresh.shoot();
+      !fresh.disarmed && fresh.weapon.mag===g.weapon.mag && fresh.ammo===fresh.weapon.mag-1`));
+  }
+});
+test('Maiden cannot steal through a shield, freeze, death or two lanes. Direct contact is lethal', () => {
+  for (const action of ['g.until.shield=1','g.until.slow=1','m.dieT=0','g.lane=2;g.px=1.8','g.lane=0;g.px=-1.8']) {
+    const {run}=model();
+    run(`function onEnd(){} const g=new Game(routes.snow.levels[29]);g.next=Infinity;
+      const m=g.zombie(PZ+.3,0,'maiden',5,4);g.things=[m];${action};g.update(.05)`);
+    assert.equal(run('g.disarmed'),false);
+    assert.equal(run('g.killer || g.state'), action.includes('lane=0') ? 'maiden':'run');
+  }
 });

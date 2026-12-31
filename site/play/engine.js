@@ -236,6 +236,9 @@ class Game {
       delivery: null,
       until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
       laneLockUntil: 0,
+      maidenAt: 180,
+      disarmed: false,
+      kick: null,
       crackers: [],
       frostAt: 95,
       bearAt: 150,
@@ -478,6 +481,16 @@ class Game {
         this.die(th.type);
         return;
       }
+      // Resolve the side kick once at the player's belt, even on a long frame.
+      if (th.type === 'maiden' && previousZ > PZ && z <= PZ && activeDt > 0 &&
+          !this.disarmed && this.t >= this.until.shield && Math.abs(th.x - this.px) < 2.7) {
+        this.disarmed = true;
+        this.kick = { at: this.t, x: th.x, playerX: this.px };
+        this.trigger = false;
+        this.reload = 0;
+        th.taken = true;
+        vib([50, 25, 80]);
+      }
       // Crossing the entire collision window alive is the only way to signal.
       if (th.type === 'cop' && !th.signalled && z <= PZ - 0.8) {
         th.signalled = true;
@@ -541,6 +554,15 @@ class Game {
         this.things.push(this.zombie(z, lane, 'bear', 7, 4));
         this.coinsAt(z, [lane]);
         this.bearAt = z + 210 + R() * 35;
+        this.next += lv.gap + 14;
+        continue;
+      }
+      // Always leave the opposite edge out of reach.
+      if (lv.area === 'snow' && levelNumber >= 17 && z >= this.maidenAt && z < lv.length - 55) {
+        const lane = R() < .5 ? 0 : 2;
+        this.things.push(this.zombie(z, lane, 'maiden', 5, 4));
+        this.coinsAt(z, [lane]);
+        this.maidenAt = z + 300 + R() * 60;
         this.next += lv.gap + 14;
         continue;
       }
@@ -627,7 +649,7 @@ class Game {
   }
   shoot() {
     const w = this.weapon;
-    if (this.cd > 0 || this.reload > 0 || this.state !== 'run') return;
+    if (this.disarmed || this.cd > 0 || this.reload > 0 || this.state !== 'run') return;
     if (this.ammo <= 0) {
       this.startReload();
       return;

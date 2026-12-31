@@ -5,7 +5,7 @@ let scr = 'menu',
   ended = false,
   ready = false;
 const sounds = {};
-for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar']) sounds[name] = new Audio('art/' + name + '.wav');
+for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar', 'kick']) sounds[name] = new Audio('art/' + name + '.wav');
 sounds.wind.loop = true;
 sounds.wind.volume = 0.52;
 function sound(name) {
@@ -322,7 +322,7 @@ function start(i) {
   ended = false;
   shownEnd = '';
   fireOn(false);
-  $('gunbox').hidden = $('magbox').hidden = false;
+  $('gunbox').hidden = $('gunc').hidden = $('magbox').hidden = false;
   magShown = null;
   show('game');
   $('panel').hidden = true;
@@ -445,7 +445,7 @@ cv.addEventListener('pointerup', (e) => {
 cv.addEventListener('pointercancel', () => (ps = null));
 const fire = $('fire'),
   fireOn = (v) => {
-    if (game) game.trigger = v && !paused;
+    if (game) game.trigger = v && !paused && !game.disarmed;
     fire.classList.toggle('on', !!(game && game.trigger));
   };
 fire.addEventListener('pointerdown', (e) => {
@@ -498,6 +498,10 @@ function loop(n) {
     renderPowers();
     if (game.state === 'run' && before < game.whistleAt && game.t >= game.whistleAt) sound('whistle');
     if (game.state === 'run' && game.roarAt > before) sound('roar');
+    if (game.kick?.at > before) {
+      fireOn(false);
+      sound('kick');
+    }
     if (a !== game.lastShot) sound('shot');
     if (b !== game.coins) sound('coin');
     const g = game;
@@ -506,8 +510,8 @@ function loop(n) {
     $('g-coins').textContent = g.coins;
     $('baru').style.width = (g.state === 'win' ? 1 : cl(g.dist / g.lv.length)) * 100 + '%';
     const dry = !g.ammo && !magsOf(g.weapon.id) && g.reload <= 0;
-    $('ammo').textContent = dry ? 'ПУСТО' : g.reload > 0 ? g.reload.toFixed(1) + ' с' : `${g.ammo} / ${g.weapon.mag}`;
-    $('ammo').className = dry ? 'dry' : g.reload > 0 ? 'wait' : '';
+    $('ammo').textContent = g.disarmed ? 'БЕЗ ОРУЖИЯ' : dry ? 'ПУСТО' : g.reload > 0 ? g.reload.toFixed(1) + ' с' : `${g.ammo} / ${g.weapon.mag}`;
+    $('ammo').className = g.disarmed || dry ? 'dry' : g.reload > 0 ? 'wait' : '';
     renderMagbox(g);
     $('fire').classList.toggle('dry', dry);
     // По настоящим часам: если игра подтормаживает, надпись всё равно не задержится
@@ -515,7 +519,9 @@ function loop(n) {
     $('beg').hidden = !(g.state === 'run' && n - g.begAt < 1400);
     if (g.t > 4) $('hint').hidden = true;
     const run = g.state === 'run';
-    $('fire').hidden = $('gunbox').hidden = $('magbox').hidden = !run;
+    $('gunbox').hidden = !run;
+    $('gunc').hidden = g.disarmed;
+    $('fire').hidden = $('magbox').hidden = !run || g.disarmed;
     const key = g.state + (g.state === 'dead' ? g.endT >= 0.8 : g.endT > 0.5);
     if (key !== shownEnd) {
       shownEnd = key;

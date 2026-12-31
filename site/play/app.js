@@ -104,7 +104,7 @@ const magsButton = (id) =>
           () => {
             game = null;
             $('panel').hidden = true;
-            $('arm-btn').click();
+            openShop('weapons');
           },
         ],
       ]
@@ -126,13 +126,15 @@ $('mags').onclick = (e) => {
   vib(25);
   renderArm();
 };
-$('arm-btn').onclick = () => {
+// Магазин открывается на первой вкладке, из экрана результатов сразу на оружии с обоймами
+function openShop(section) {
   aw = wById(SV.weapon);
   as = sById(skinOf(aw.id));
-  selectSection('weapons');
+  selectSection(section);
   show('armory');
   $('arm').scrollTop = 0;
-};
+}
+$('arm-btn').onclick = () => openShop('chests');
 $('back').onclick = () => show('menu');
 let aw = WEAP[0],
   as = SKINS[0];

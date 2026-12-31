@@ -973,3 +973,15 @@ test('Pyro joins a complete winter wave without changing its rolls or blocking a
     })()`),params);
   }
 });
+
+test('The next location opens after 20 different levels of the previous one', () => {
+  const wins = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, 1]));
+  const locked = (saved) => JSON.parse(model(saved).run('JSON.stringify(Object.keys(routes).filter(areaLock))'));
+  assert.deepEqual(locked({}), ['snow', 'forest']);
+  assert.deepEqual(locked({ best: wins(19) }), ['snow', 'forest']);
+  assert.deepEqual(locked({ best: wins(20) }), ['forest']);
+  assert.deepEqual(locked({ best: wins(30), routes: { snow: { unlocked: 20, best: wins(19) } } }), ['forest']);
+  assert.deepEqual(locked({ best: wins(20), routes: { snow: { unlocked: 21, best: wins(20) } } }), []);
+  // уже начатая локация не закрывается
+  assert.deepEqual(locked({ routes: { forest: { unlocked: 2, best: wins(1) } } }), ['snow']);
+});

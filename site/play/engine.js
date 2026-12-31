@@ -821,3 +821,15 @@ function progress(area) {
   SV.routes ??= {};
   return SV.routes[area] ??= { unlocked: 1, best: {} };
 }
+// Следующая локация открывается после 20 разных уровней предыдущей (или всех, если их меньше).
+// Порядок локаций как в routes. Где уровни уже пройдены, остаётся открыто: старые сохранения
+const AREA_GATE = 20;
+const passed = (id) => Object.keys(progress(id).best).length;
+function areaLock(id) {
+  const ids = Object.keys(routes),
+    from = ids[ids.indexOf(id) - 1];
+  if (!from || passed(id)) return null;
+  const need = Math.min(AREA_GATE, routes[from].levels.length),
+    done = passed(from);
+  return done < need ? { from, done, need } : null;
+}

@@ -50,7 +50,7 @@ function show(s) {
 let area = 'alley';
 $('routes').onclick = (event) => {
   const button = event.target.closest('button[data-area]');
-  if (!button) return;
+  if (!button || areaLock(button.dataset.area)) return;
   area = button.dataset.area;
   renderMenu();
   $('levels').scrollTop = 0;
@@ -62,9 +62,10 @@ function renderMenu() {
   if ($('monster').getAttribute('src') !== portrait) $('monster').src = portrait;
   const { levels } = routes[area];
   const { best, unlocked } = progress(area);
-  $('routes').innerHTML = Object.entries(routes).map(([id, route]) =>
-    `<button data-area="${id}" aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp${id === "snow" ? "?v=80" : ""})">${route.title}<small>${Object.keys(progress(id).best).length} / ${route.levels.length}</small></button>`
-  ).join('');
+  $('routes').innerHTML = Object.entries(routes).map(([id, route]) => {
+    const locked = areaLock(id);
+    return `<button data-area="${id}" ${locked ? 'disabled' : ''} aria-pressed="${id === area}" style="background-image:linear-gradient(90deg,#030608eb,#05080950),url(art/${id}.webp${id === "snow" ? "?v=80" : ""})">${locked ? lock : ''}${route.title}<small>${locked ? `${routes[locked.from].title}: ${locked.done}/${locked.need}` : `${passed(id)} / ${route.levels.length}`}</small></button>`;
+  }).join('');
   const n = Math.min(unlocked, levels.length);
   $('number').textContent =
     unlocked > levels.length ? 'Все уровни пройдены' : routes[area].title + ' · ' + String(n).padStart(2, '0') + ' / ' + levels.length;
@@ -366,8 +367,10 @@ function onEnd() {
     const i = g.lv.index;
     const record = progress(g.lv.area);
     record.unlocked = Math.max(record.unlocked, i + 2);
-    const first = record.best[i] == null;
+    const first = record.best[i] == null,
+      closed = Object.keys(routes).filter(areaLock);
     if (first || g.coins > record.best[i]) record.best[i] = g.coins;
+    g.opens = closed.filter((id) => !areaLock(id)).map((id) => routes[id].title);
     // Сундук только за первое прохождение уровня
     g.chest = first;
     if (first) SV.chests.push(rollChest(g.lv.area ? LV.length : i));
@@ -650,7 +653,12 @@ function loop(n) {
           panel(
             title,
             '#ffd98a',
-            [`Убито зомби: ${g.kills}`, `Монет за уровень: ${g.coins}`, `Осталось обойм: ${magsOf(g.weapon.id)}`],
+            [
+              ...g.opens.map((name) => `<b class="opens">Открыта локация «${name}»</b>`),
+              `Убито зомби: ${g.kills}`,
+              `Монет за уровень: ${g.coins}`,
+              `Осталось обойм: ${magsOf(g.weapon.id)}`,
+            ],
             [
               ...(i < routes[area].levels.length - 1 ? [['Следующий уровень', () => start(i + 1), 1]] : []),
               ...magsButton(g.weapon.id),

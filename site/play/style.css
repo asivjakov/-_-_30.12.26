@@ -1541,3 +1541,9 @@ hr {
   background: #d3ebff29 url(art/rime.webp?v=64) center / 100% 100%;
   pointer-events: none;
 }
+/* Закрытая локация: под замком написано, сколько уровней предыдущей осталось */
+#routes button { position: relative; }
+#routes button:disabled { color: #9aa5a8; cursor: default; background-blend-mode: luminosity; background-color: #0a0f11; }
+#routes button:disabled small { font-size: 10px; white-space: nowrap; letter-spacing: 0; text-transform: none; color: #d9b36a; }
+#routes .lock { --rar: #ffb52e; left: auto; right: -5px; top: -9px; width: 17px; height: 20px; margin: 0; }
+.opens { color: #ffd98a; font-weight: 400; }

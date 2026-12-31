@@ -208,7 +208,23 @@ function winterHP(level, first, base, every) {
   return base + Math.floor((level - first) / every);
 }
 const courierTiming = { aim: 0.52, flight: 0.48, approach: 1.32 };
+const wardTypes = {
+  patient: {first:1, hp:3, v:3, sound:'walker'},
+  addict:  {first:2, hp:4, v:4, sound:'drunk', at:65, interval:150},
+  nurse:   {first:4, hp:4, v:7, sound:'maiden', at:105, interval:135},
+  cleaner: {first:6, hp:6, v:3, sound:'babka', at:140, interval:185},
+  doctor:  {first:9, hp:6, v:3, sound:'cop', at:180, interval:165},
+  surgeon: {first:12, hp:9, v:4, sound:'cannibal', at:220, interval:190},
+};
+// Door jambs sit at fixed phases of the same 20 m loop as the wall texture.
+function nextWardDoor(after, length) {
+  const side = Math.random() < .5 ? -1 : 1;
+  const door = Math.ceil(after / 20) * 20 + (side < 0 ? 3 : 7);
+  return door < length - 26 ? {door, side} : null;
+}
 const throws = {
+  addict: courierTiming,
+  cleaner: courierTiming,
   courier: courierTiming,
   pyro: courierTiming,
   frost: courierTiming,
@@ -229,6 +245,7 @@ const powerIds = Object.keys(powers);
 const charges = id => SV.powers?.[id] ?? 0;
 
 function scareName(type, area) {
+  if (area === 'ward' && wardTypes[type]) return wardTypes[type].sound;
   if (type === 'walker' && (area === 'snow' || area === 'forest')) return area + 'Walker';
   return type;
 }
@@ -251,7 +268,11 @@ class Game {
       tally: {}, // убитые по типам
       state: 'run',
       things: [],
-      encounters: lv.area === 'forest' ? forestEncounters(lv.index+1) : [],
+      tripUntil: 0, ragUntil: 0,
+      hand: lv.area === 'ward' && lv.index >= 2 ? nextWardDoor(60, lv.length) : null,
+      encounters: lv.area === 'ward' ? Object.entries(wardTypes)
+        .filter(([, e]) => e.at && lv.index+1 >= e.first)
+        .map(([type,e]) => ({type, ...e})) : lv.area === 'forest' ? forestEncounters(lv.index+1) : [],
       curseUntil: 0, stunUntil: 0, hunterShot: null,
       next: 34,
       delivery: null,
@@ -422,7 +443,13 @@ class Game {
       this.delivery = null;
       const hit = (shot.targets ?? [shot.target]).find(x => Math.abs(this.px - x) < 0.9);
       if (this.t >= this.until.shield && hit !== undefined) {
-        if (shot.owner.type === 'frost') {
+        if (shot.owner.type === 'addict') {
+          this.tripUntil = this.t + 5;
+          vib([35,40,65]);
+        } else if (shot.owner.type === 'cleaner') {
+          this.ragUntil = this.t + 3;
+          vib(50);
+        } else if (shot.owner.type === 'frost') {
           this.lane = Math.round(hit / 1.8) + 1;
           this.laneLockUntil = this.t + 5;
           vib([60, 50, 60]);
@@ -464,6 +491,7 @@ class Game {
         this.fresh = true;
       }
     }
+    if (lv.area === 'ward') this.updateWard(activeDt);
     if (this.trigger) this.shoot();
     for (const tr of this.tracers) tr.age += dt;
     this.tracers = this.tracers.filter((tr) => tr.age < 0.12);
@@ -509,6 +537,7 @@ class Game {
       else th.wz -= th.v * enemyDt;
       const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
+      if (lv.area === 'ward' && activeDt) this.wardAbility(th, z, previousZ, closingSpeed);
       // Screen attacks fly independently of lane-targeted projectiles.
       if (th.type === 'hunter' && !th.fired && activeDt > 0 && z > PZ) {
         if (th.aim == null && z-PZ <= closingSpeed*2.15) th.aim = .75;
@@ -542,11 +571,11 @@ class Game {
         vib(35);
       }
       // Count down to the near edge of the hitbox, even on the fastest levels.
-      const switchAt = th.superBabka ? PZ + 0.5 + closingSpeed * 0.48 : lv.speed * 2 + 8;
+      const switchAt = th.type === 'nurse' ? PZ + closingSpeed * 1.1 : th.superBabka ? PZ + 0.5 + closingSpeed * 0.48 : lv.speed * 2 + 8;
       const skiing = th.type === 'skier';
       if (skiing) th.turnWait = Math.max(0, (th.turnWait || 0) - activeDt);
       const canCarve = skiing && !th.turnWait && z < 60 && z > PZ + .5 + closingSpeed * .82;
-      if (activeDt > 0 && (canCarve || ((th.type === 'babka' || th.type === 'yaga') && !th.switched && z < switchAt))) {
+      if (activeDt > 0 && (canCarve || ((th.type === 'babka' || th.type === 'yaga' || th.type === 'nurse') && !th.switched && z < switchAt))) {
         if (skiing) th.turnWait = .18; // Retry a blocked turn without rolling every frame.
         else th.switched = true;
         const o = [];
@@ -562,7 +591,7 @@ class Game {
             o.push(nl);
         }
         if (o.length) {
-          th.lane = th.superBabka && o.includes(this.lane)
+          th.lane = (th.superBabka || th.type === 'nurse') && o.includes(this.lane)
             ? this.lane
             : o[Math.floor(Math.random() * o.length)];
           th.tx = laneX(th.lane);
@@ -578,7 +607,7 @@ class Game {
         th.x = th.turnFrom + (th.tx - th.turnFrom) * u * u * (3 - 2 * u);
         th.bank = (th.tx - th.turnFrom) / 1.8 * 4 * u * (1 - u);
       } else if (!skiing) {
-        th.x += (th.tx - th.x) * Math.min(1, activeDt * (th.superBabka ? 12 : 3.5));
+        th.x += (th.tx - th.x) * Math.min(1, activeDt * (th.superBabka || th.type === 'nurse' ? 12 : 3.5));
       }
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (this.t >= this.until.shield && previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
@@ -641,6 +670,75 @@ class Game {
       dieT: -1,
     };
   }
+  spawnWard() {
+    const lv = this.lv;
+    while (this.next < this.dist + 78 && this.next < lv.length - 22) {
+      const z = this.next;
+      const due = this.encounters.filter(e => e.at <= z).sort((a,b) => a.at-b.at)[0];
+      const lane = Math.floor(Math.random()*3);
+      const lanes = [lane];
+      if (due) due.at = z + due.interval;
+      const add = (type, l) => {
+        const {v, hp, first} = wardTypes[type];
+        const enemy = this.zombie(z, l, type, v, hp + Math.floor((lv.index+1-first)/7));
+        enemy.maxHP = enemy.hp;
+        this.things.push(enemy);
+      };
+      add(due?.type ?? 'patient', lane);
+      if (due?.type === 'doctor' || (due?.type !== 'surgeon' && Math.random() < lv.two)) {
+        const other = (lane + 1 + Math.floor(Math.random()*2)) % 3;
+        lanes.push(other);
+        add('patient', other);
+      }
+      this.coinsAt(z, lanes);
+      this.next += lv.gap * (.93 + .22 * Math.random());
+    }
+  }
+  updateWard(activeDt) {
+    if (this.mop && this.t >= this.mop.at + 3) {
+      this.disarmed = false;
+      this.mop = null;
+    }
+    const hand = this.hand;
+    if (!hand) return;
+    const gap = hand.door - this.dist - 6;
+    if (gap <= 0 && !hand.passed) {
+      hand.passed = true;
+      if (activeDt && this.t >= this.until.shield && Math.abs(this.px - hand.side*1.8) < .9) {
+        this.lane = hand.side + 1;
+        this.laneLockUntil = this.t + .7;
+        vib(65);
+      }
+    }
+    if (gap < -3) this.hand = nextWardDoor(hand.door + 65, this.lv.length);
+  }
+  wardAbility(th, z, previousZ, closingSpeed) {
+    const eta = (z - PZ) / closingSpeed;
+    if (th.type === 'cleaner' && previousZ > PZ && z <= PZ && this.t >= this.until.shield &&
+        Math.abs(th.x - this.px) < 2.7 && Math.abs(th.x - this.px) >= .95) {
+      this.mop = {at: this.t, x: th.x, playerX: this.px};
+      this.disarmed = true;
+      this.trigger = false;
+      vib([35,25,60]);
+    }
+    if (eta <= 0) return;
+    if (th.type === 'surgeon' && eta < 1.55 && !th.charging) {
+      th.windup = true;
+      if (eta < .85) {
+        th.charging = true;
+        th.windup = false;
+        th.v += 12;
+      }
+    }
+    if (th.type === 'doctor' && eta < 2.5 && this.t >= (th.nextHeal ?? 0)) {
+      for (const q of this.things) {
+        if (q === th || q.coin || q.dieT >= 0 || q.hp >= q.maxHP || Math.abs(q.wz-th.wz)>24 || q.wz <= this.dist+PZ) continue;
+        q.hp = Math.min(q.maxHP, q.hp+2);
+        q.healed = th.healed = this.t;
+        th.nextHeal = this.t + 1.4;
+      }
+    }
+  }
   spawnForest() {
     const lv = this.lv;
     const randomLane = () => Math.floor(Math.random()*3);
@@ -693,6 +791,7 @@ class Game {
     }
   }
   spawn() {
+    if (this.lv.area === 'ward') return this.spawnWard();
     if (this.lv.area === 'forest') return this.spawnForest();
     const lv = this.lv,
       R = Math.random;

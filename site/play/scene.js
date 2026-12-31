@@ -22,7 +22,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'wardCast', 'wardProps', 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = routes[name]?.image || 'art/' + name + '.webp?v=' + (smooth48.has(name) ? 109 : name === 'skierFace' ? 98 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -429,6 +429,7 @@ function enemyGait(type, location) {
   return type === 'courier' ? gaits.runner : gaits[type];
 }
 function drawEnemy(th, t, h, width, shot, location) {
+  if (wardTypes[th.type]) return wardSprite(th, t, h, shot);
   if (th.type === 'skier') return drawSkier(th, t, h);
   if (th.type === 'sled') return drawSled(th, t, h * .74);
   if (woodland.has(th.type)) {
@@ -1183,6 +1184,15 @@ function world(g) {
         disc(0,-h*.55,h*.46,h*.56,'rgba(255,118,22,'+(.78*(1-u))+')');
         ctx.scale(1+u*.16,1+u*.16);
       }
+      if (th.windup && th.dieT < 0) {
+        line(0,0,xAt(th.x,1)-x,yAt(1)-y,'#fa3a2366',W*.13);
+        wardWarning(0,-h*1.1,'РЫВОК','#ff785a');
+      }
+      if (g.t-th.healed < .65) {
+        const cy=-h*(1.16+(g.t-th.healed)*.32);
+        line(-h*.11,cy,h*.11,cy,'#5aff94',h*.065);
+        line(0,cy-h*.11,0,cy+h*.11,'#5aff94',h*.065);
+      }
       drawEnemy(th, g.t + g.extraStride, h, th.type === 'bear' ? h : th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery, location);
     }
     ctx.restore();
@@ -1191,6 +1201,7 @@ function world(g) {
     const d = depth(g.stomp.wz - g.dist);
     drawStomp(xAt(g.stomp.x, d), yAt(d), d, stomp);
   }
+  if (location === 'ward') wardDoor(g,depth,xAt,yAt,unit);
   const shot = g.delivery;
   if (shot) {
     const gifts = shot.owner.type === 'frost';
@@ -1203,7 +1214,7 @@ function world(g) {
     ctx.fillStyle = '#ffcf36';
     ctx.font = 'bold ' + W * 0.043 + 'px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(shot.owner.type === 'pyro' ? '⚠  ФЕЙЕРВЕРК · УВЕРНИСЬ' : gifts ? '⚠  ПОДАРКИ · УВЕРНИСЬ' : shot.owner.type === 'drunk' ? '⚠  БУТЫЛКА · УВЕРНИСЬ' : '⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
+    ctx.fillText(shot.owner.type === 'addict' ? '⚠  ШПРИЦ · УВЕРНИСЬ' : shot.owner.type === 'cleaner' ? '⚠  ТРЯПКА · УВЕРНИСЬ' : shot.owner.type === 'pyro' ? '⚠  ФЕЙЕРВЕРК · УВЕРНИСЬ' : gifts ? '⚠  ПОДАРКИ · УВЕРНИСЬ' : shot.owner.type === 'drunk' ? '⚠  БУТЫЛКА · УВЕРНИСЬ' : '⚠  РЮКЗАК · УВЕРНИСЬ', W / 2, H * 0.32);
     ctx.restore();
   }
   const px = xAt(g.px, 1),
@@ -1246,6 +1257,7 @@ function world(g) {
     disc(x-r*.1, y-r*.12, r*.86, r*.85, '#f4fbff');
     ctx.drawImage(art.splat, x-r*1.35, y-r*1.35, r*2.7, r*2.7);
   }
+  if (g.mop) wardMop(g,unit,xAt,py);
   if (g.kick) drawDisarm(g, unit, xAt, py);
   if (shot?.launched) {
     const u = cl((shot.age - shot.aim) / shot.flight);
@@ -1271,7 +1283,8 @@ function world(g) {
         drawCracker(size * .8, g.t);
       } else {
         ctx.rotate(u * tau * (gifts ? side : 1));
-        if (shot.owner.type === 'drunk') ctx.drawImage(vodka, -size / 6, -size / 2, size / 3, size);
+        if (wardTypes[shot.owner.type]) wardProjectile(shot.owner.type, size);
+        else if (shot.owner.type === 'drunk') ctx.drawImage(vodka, -size / 6, -size / 2, size / 3, size);
         else ctx.drawImage(gifts ? art.gift : art.pack, -size / 2, -size / 2, size, size);
       }
       ctx.restore();
@@ -1318,7 +1331,8 @@ function world(g) {
     ctx.fill();
   }
   if (location==='forest' && g.state==='run') forestEffects(g,depth,xAt,yAt,unit);
-  if (g.state === 'run' && g.t < g.laneLockUntil) {
+  if (location === 'ward' && g.state === 'run') wardEffects(g);
+  else if (g.state === 'run' && g.t < g.laneLockUntil) {
     const left = g.laneLockUntil - g.t;
     ctx.save();
     ctx.fillStyle = '#061729da';
@@ -1462,6 +1476,7 @@ function scream(t, w, h, killer, location) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
+  if (wardTypes[killer]) return wardScare(t,killer,shake);
   if (woodland.has(killer)) {
     const img = art[killer], cw = img.width / 8, ch = img.height / 6;
     const size = w*(1.55+cl(t/.25)*.87);

@@ -302,8 +302,8 @@ test('Pyro replaces the courier in winter, other routes keep their thresholds', 
     }))
   `)) {
     assert.equal(pyro, area === 'snow' && index >= 9, area + ' pyro ' + index);
-    assert.equal(courier, (area === 'alley' || area === 'ward') && index >= 9, area + ' courier ' + index);
-    assert.equal(superGranny, area !== 'forest' && index >= 15, area + ' granny ' + index);
+    assert.equal(courier, area === 'alley' && index >= 9, area + ' courier ' + index);
+    assert.equal(superGranny, (area === 'alley' || area === 'snow') && index >= 15, area + ' granny ' + index);
   }
 });
 
@@ -1121,4 +1121,60 @@ test('Page scripts share one scope without clashing names', () => {
   const files = [...fs.readFileSync(path.join(dir, 'index.html'), 'utf8').matchAll(/<script src="([\w.]+\.js)/g)].map((x) => x[1]);
   assert.ok(files.length >= 7);
   assert.doesNotThrow(() => new vm.Script(files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n')));
+});
+
+test('Ward has a separate roster with guaranteed first encounters',()=>{
+  const {run}=model();
+  for(const [index,types,hand] of run(`routes.ward.levels.map(lv=>{
+    const g=new Game(lv); g.dist=lv.length; g.spawn();
+    return [lv.index, [...new Set(g.things.filter(z=>!z.coin).map(z=>z.type))],!!g.hand];
+  })`)) {
+    const roster={patient:1,addict:2,nurse:4,cleaner:6,doctor:9,surgeon:12};
+    assert.deepEqual([...types].sort(),Object.keys(roster).filter(t=>index+1>=roster[t]).sort());
+    assert.equal(hand,index>=2);
+  }
+});
+test('Ward throws land only on target, respect shield and expire',()=>{
+  for (const [type,key,seconds] of [['cleaner','ragUntil',3],['addict','tripUntil',5]]) {
+    for(const action of ['hit','shield','dodge','interrupt']){
+      const {run}=model();
+      run(`const g=new Game(routes.ward.levels[6]);g.next=Infinity;
+        const z=g.zombie(PZ+17,0,'${type}',3,4);g.things=[z];g.update(.02);`);
+      assert.ok(run('g.delivery'));
+      if(action==='interrupt') run('g.kill(z)');
+      if(action==='dodge') run('g.move(1)');
+      if(action==='shield') run('g.until.shield=5');
+      run('for(let i=0;i<51;i++)g.update(.02)');
+      assert.equal(run(`g.${key}>g.t`),action==='hit');
+      if(action==='hit')assert.ok(Math.abs(run(`g.${key}-g.t`)-seconds)<.04);
+    }
+  }
+});
+test('Mop knocks a weapon out temporarily, preserves ammunition and respects shield',()=>{
+  for(const shield of [0,5]){
+    const {run}=model();
+    run(`const g=new Game(routes.ward.levels[5]);g.next=Infinity;g.until.shield=${shield};
+    const z=g.zombie(PZ+.3,0,'cleaner',3,4);z.thrown=true;g.things=[z];g.update(.04);`);
+    assert.equal(run('g.disarmed'),!shield);
+    assert.ok(run('const before=g.ammo; if(g.disarmed)g.shoot();g.update(3.1);!g.disarmed && g.ammo===before'));
+  }
+});
+test('Ward hands catch only the matching side and release after 700 ms',()=>{
+  for(const shield of [0,4])for(const side of [-1,1]){
+    const {run}=model();
+    run(`const g=new Game(routes.ward.levels[2]);g.next=Infinity;g.until.shield=${shield};
+    g.hand={side:${side},door:67};g.dist=60.9;g.px=1.8;g.lane=2;g.update(.02);g.move(-1)`);
+    assert.equal(run('g.lane'),side===1&&!shield?2:1);
+    assert.ok(run('g.update(.71);g.move(-1);g.lane<=1'));
+  }
+});
+test('Doctor heals living neighbours, nurse changes lanes and surgeon charges',()=>{
+  const {run}=model();
+  run(`const g=new Game(routes.ward.levels[11]);g.next=Infinity;g.hand=null;
+    const doc=g.zombie(36,0,'doctor',3,6), q=g.zombie(36,2,'patient',3,2);
+    q.maxHP=3;g.things=[doc,q];g.update(.02)`);
+  assert.equal(run('q.hp'),3);
+  assert.ok(run(`const n=g.zombie(21,0,'nurse',7,4);g.things=[n];g.update(.02);n.lane===1`));
+  assert.ok(run(`const s=g.zombie(27,0,'surgeon',4,9);g.things=[s];g.update(.02);s.windup`));
+  assert.ok(run('g.update(.5);s.charging && s.v>4'));
 });

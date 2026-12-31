@@ -26,12 +26,12 @@ function prepareScares(area) {
     scareContext ??= new AudioAPI();
     scareContext.resume().catch(() => {});
   } catch { return; }
-  const clips = area === 'snow'
+  const clips = area === 'ward' ? Object.values(wardTypes).map(e => e.sound) : area === 'snow'
     ? ['frost','sled','skier','bigfoot','bear','pyro','firework','cracker','maiden','janitor']
     : area === 'forest' ? ['runner','yaga','hunter','cannibal','wolf','werewolf','leshy','vagrant']
     : ['runner','babka','fat'];
-  if (area === 'alley' || area === 'ward') clips.push('courier','pack','cop');
-  if (area !== 'forest') clips.push('superBabka','drunk');
+  if (area === 'alley') clips.push('courier','pack','cop');
+  if (area === 'snow' || area === 'alley') clips.push('superBabka','drunk');
   for (const id of [scareName('walker', area), ...clips]) {
     if (scareClips.has(id)) continue;
     scareClips.set(id, null);
@@ -126,7 +126,7 @@ menu.addEventListener('pointerup', e => {
   askedArea = false;
   renderMenu();
   if (!reducedMotion.matches) {
-    (area === 'snow' ? $('lunge') : $('monster')).animate([{opacity: .3, translate: (-Math.sign(dx)*30)+'px 0'}, {opacity: 1, translate: '0 0'}], {duration: 210, easing: 'ease-out'});
+    (area === 'snow' || area === 'ward' ? $('lunge') : $('monster')).animate([{opacity: .3, translate: (-Math.sign(dx)*30)+'px 0'}, {opacity: 1, translate: '0 0'}], {duration: 210, easing: 'ease-out'});
   }
 });
 $('routes').onclick = (event) => {
@@ -139,7 +139,7 @@ $('routes').onclick = (event) => {
 };
 function renderMenu() {
   document.body.dataset.theme = area;
-  const portrait = area === 'snow' ? 'art/ambush.webp?v=2'
+  const portrait = area === 'ward' ? 'art/wardCast.webp?v=64' : area === 'snow' ? 'art/ambush.webp?v=2'
     : area === 'forest' ? 'art/forestFace.webp?v=64' : 'art/zombie.webp?v=75';
   if ($('monster').getAttribute('src') !== portrait) $('monster').src = portrait;
   const { levels } = routes[area];
@@ -790,7 +790,7 @@ function loop(n) {
     if (game.hunterShot?.at > before) sound('shot');
     if (game.curseUntil > before+5) sound('leshy');
     if (game.stunUntil > before+1) fireOn(false);
-    if (game.kick?.at > before) {
+    if (game.kick?.at > before || game.mop?.at > before) {
       fireOn(false);
       sound('kick');
     }

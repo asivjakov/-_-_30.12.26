@@ -1645,3 +1645,22 @@ hr {
 #ach-count { min-width: 44px; text-align: right; font-size: 15px; color: #ffd98a; white-space: nowrap; }
 #wnote { margin: 6px 0 0; font-size: 12px; text-align: center; color: #ffb06a; }
 #wnote:empty { display: none; }
+
+[data-theme="ward"] #lunge {
+  display:block;
+  position:absolute;
+  left:50%;
+  top:30%;
+  width:min(72%,36cqh);
+  aspect-ratio:2/2.95;
+  overflow:hidden;
+  animation:breath 2s ease-in-out infinite;
+  transform:translateX(-50%);
+  mask-image:linear-gradient(black 52%,transparent 96%);
+  pointer-events:none;
+}
+[data-theme="ward"] #monster {
+  top:0; left:0; width:300%; max-width:none;
+  transform:none; animation:none; mask-image:none;
+  filter:drop-shadow(-4px 0 8px #ae240999);
+}

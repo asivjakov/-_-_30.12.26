@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -298,7 +298,26 @@ function paintBottle() {
   c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('ВОДКА',50,175);
   c.fillStyle = '#fff'; c.font = 'bold 19px sans-serif'; c.fillText('40°',50,228);
 }
+function drawSled(th, t, h) {
+  const phase = t * th.v + th.seed * 10;
+  const w = h * art.sled.width / art.sled.height;
+  const death = cl(th.dieT / .5);
+  ctx.globalAlpha *= 1 - death;
+  disc(0, 0, w * .43, h * .06, '#09162699');
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 12; i++) {
+      const u = (phase * .32 + i * .618) % 1;
+      const x = side * w * (.28 + u * (.21 + (i % 3) * .06));
+      const y = -h * (.02 + u * .19 + Math.sin(u * Math.PI) * .035 * (i % 4));
+      disc(x, y, h * .025 * (1 - u), h * .013, '#e1f4ff99');
+    }
+  }
+  ctx.translate(0, -h * (.016 * Math.abs(Math.sin(phase)) + th.hitT));
+  ctx.rotate(.035 * Math.sin(phase * .48) + death * 1.6);
+  ctx.drawImage(art.sled, -w / 2, -h, w, h);
+}
 function drawEnemy(th, t, h, width, shot) {
+  if (th.type === 'sled') return drawSled(th, t, h * .74);
   const gait = th.type === 'courier' ? gaits.runner : gaits[th.type],
     death = cl(th.dieT / 0.5);
   const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
@@ -1129,6 +1148,12 @@ function scream(t, w, h, killer) {
       ctx.drawImage(art.bearFace, -size / 2, -size * (.64 + .32 * impact), size, size * 1.5);
     }
     ctx.restore();
+    return;
+  }
+  if (killer === 'sled') {
+    const width = w * (1.3 + 2.8 * cl(t / .24));
+    ctx.drawImage(art.sled, (w - width) / 2 + shake, h * .32 - width * .20,
+      width, width * art.sled.height / art.sled.width);
     return;
   }
   if (killer === 'cop') {

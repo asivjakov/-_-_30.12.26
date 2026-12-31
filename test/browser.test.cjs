@@ -284,20 +284,21 @@ test('Super granny avoids both lanes of a nearby heavy zombie', () => {
   `), true);
 });
 
-test('Courier unlocks at level 10 and super granny at 16 in each route', () => {
+test('Sled replaces the courier from winter level 2, other routes keep their thresholds', () => {
   const { run } = model();
   // Force eligible granny waves so random rolls cannot hide a threshold error.
   run('Math.random = () => 0.5');
-  for (const [area, index, courier, superGranny] of run(`
+  for (const [area, index, courier, sled, superGranny] of run(`
     Object.entries(routes).flatMap(([area, route]) => route.levels.map(lv => {
       const g = new Game({ ...lv, babka: 1 });
       g.dist = lv.length;
       g.spawn();
       return [area, lv.index, g.things.some(t => t.type === 'courier'),
-        g.things.some(t => t.superBabka)];
+        g.things.some(t => t.type === 'sled' && t.v > 10 * (lv.rush ?? 1)), g.things.some(t => t.superBabka)];
     }))
   `)) {
-    assert.equal(courier, index >= 9, area + ' courier ' + index);
+    assert.equal(sled, area === 'snow' && index >= 1, area + ' sled ' + index);
+    assert.equal(courier, area !== 'snow' && index >= 9, area + ' courier ' + index);
     assert.equal(superGranny, index >= 15, area + ' granny ' + index);
   }
 });
@@ -588,7 +589,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   for (const file of ['engine.js','scene.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
-    fat:'heavy', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
+    fat:'heavy', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
   for (const name of Object.values(portraits)) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
     vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);

@@ -235,6 +235,7 @@ class Game {
       delivery: null,
       until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
       laneLockUntil: 0,
+      sledAt: 125,
       frostAt: 95,
       bearAt: 150,
       roarAt: -1,
@@ -514,6 +515,14 @@ class Game {
         this.next += lv.gap + 14;
         continue;
       }
+      if (lv.area === 'snow' && levelNumber >= 2 && z >= this.sledAt && z < lv.length - 36) {
+        const lane = Math.floor(R() * 3);
+        this.things.push(this.zombie(z, lane, 'sled', 13, 2 + Math.floor(lv.index / 9)));
+        this.coinsAt(z, [lane]);
+        this.sledAt = z + 190 + R() * 90;
+        this.next += lv.gap + 22;
+        continue;
+      }
       // Space the officers beyond the duration of a whistle and leave a wave behind them.
       if (levelNumber >= 20 && z >= this.copAt && z < lv.length - 110) {
         const lane = Math.floor(R() * 3);
@@ -533,7 +542,7 @@ class Game {
         this.next += lv.gap + 22;
         continue;
       }
-      if (levelNumber >= 10 && z >= this.courierAt && z >= this.nextThrower && z < lv.length - 36) {
+      if (lv.area !== 'snow' && levelNumber >= 10 && z >= this.courierAt && z >= this.nextThrower && z < lv.length - 36) {
         const lane = Math.floor(R() * 3);
         this.things.push(this.zombie(z, lane, 'courier', 7, 2 + Math.floor(lv.index / 9)));
         this.coinsAt(z, [lane]);

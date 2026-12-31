@@ -8,6 +8,7 @@ const gunGrip = {
   smg: [0.395, 0.571],
   rifle: [0.330, 0.524],
   flare: [0.112, 0.553],
+  flame: [0.395, 0.571],
 };
 async function loadGuns() {
   await Promise.all(

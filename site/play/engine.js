@@ -48,6 +48,7 @@ const WEAP = [
   ['smg', 'Пистолет-пулемёт', 1100, 1, 8, 6, 1.8, 36, 'smg'],
   ['rifle', 'Автомат', 5500, 2, 6, 5, 1.7, 55, 'rifle'],
   ['flare', 'Ракетница', 3500, 6, 0.9, 2, 1.0, 60, 'flare'],
+  ['flame', 'Огнемёт', 9000, 2, 6, 5, 1.7, 50, 'flame'],
 ].map(([id, name, price, damage, rate, mag, reload, range, kind]) => ({
   id,
   name,
@@ -59,6 +60,10 @@ const WEAP = [
   range,
   kind,
 }));
+// Огонь накрывает и тех, кто рядом с целью: соседний ряд и несколько метров вокруг, с тем же уроном
+const SPLASH = { flame: { x: 2, z: 6 } };
+const WINTER_DAMAGE = { flame: 1.5 }; // множитель урона в Зимнике
+const damageIn = (w, area) => w.damage * ((area === 'snow' && WINTER_DAMAGE[w.id]) || 1);
 // Редкость скинов и сундуков
 const RARITY = {
   common: { id: 'common', name: 'Обычный' },
@@ -132,16 +137,16 @@ const skinsOf = (w) => SV.skins[w] || ['std'],
 
 // Цены ступеней для пистолета. Для остального оружия они умножаются
 const upgradePrices = [25, 40, 75, 110, 200];
-const upgradeFactor = { pistol: 1, sawn: 1.5, smg: 2.5, rifle: 4, flare: 4.5 };
+const upgradeFactor = { pistol: 1, sawn: 1.5, smg: 2.5, rifle: 4, flare: 4.5, flame: 5.5 };
 // undefined, если ветка уже на максимуме
 function upgradePrice(id, level) {
   return level < upgradePrices.length ? Math.round((upgradePrices[level] * upgradeFactor[id]) / 5) * 5 : undefined;
 }
-const magazineStep = { pistol: 2, sawn: 1, smg: 5, rifle: 5, flare: 1 };
+const magazineStep = { pistol: 2, sawn: 1, smg: 5, rifle: 5, flare: 1, flame: 5 };
 const upgradeTypes = ['mag', 'reload', 'cooldown'];
 // Обоймы: на уровне есть только купленные. Обойма списывается с первым выстрелом из неё,
 // поэтому после смерти или рестарта начатая не возвращается
-const magPrices = { pistol: 1, sawn: 2, smg: 2, rifle: 3, flare: 3 }; // монет за одну
+const magPrices = { pistol: 1, sawn: 2, smg: 2, rifle: 3, flare: 3, flame: 4 }; // монет за одну
 const magPacks = [10, 50];
 const magPackPrice = (id, count) => magPrices[id] * (count >= 50 ? count * 0.9 : count); // большая пачка дешевле
 const magsOf = (id) => SV.mags[id] ?? 0;
@@ -855,22 +860,33 @@ class Game {
         if (!this.ammo) this.startReload();
         return;
       }
-      if (tg.type === 'wolf') {
-        tg.type = 'werewolf';
-        tg.v *= 5;
-        tg.changedAt = this.t;
-        tg.hp = 18;
-      } else if (tg.pile > 0) tg.pile = Math.max(0, tg.pile - w.damage);
-      else tg.hp -= w.damage;
-      tg.hitT = 0.12;
-      tg.wz += 0.35;
+      const area = SPLASH[w.id];
+      if (area)
+        for (const th of this.things.slice()) {
+          // Волк, в которого не целились, от огня рядом не превращается
+          if (th === tg || th.coin || th.dieT >= 0 || th.type === 'wolf' || th.wz - this.dist < PZ - 0.3) continue;
+          if (Math.abs(th.wz - tg.wz) <= area.z && Math.abs(th.x - tg.x) <= area.x + (th.fat ? 0.9 : 0)) this.hit(th);
+        }
       this.tracers.push({ x: tg.x, z: best, hit: true, age: 0 });
-      if (tg.hp <= 0) {
-        this.kill(tg);
-        vib(30);
-      }
+      this.hit(tg);
     } else this.tracers.push({ x: this.px, z: w.range, hit: false, age: 0 });
     if (this.ammo === 0) this.startReload();
+  }
+  hit(th) {
+    const damage = damageIn(this.weapon, this.lv.area);
+    if (th.type === 'wolf') {
+      th.type = 'werewolf';
+      th.v *= 5;
+      th.changedAt = this.t;
+      th.hp = 18;
+    } else if (th.pile > 0) th.pile = Math.max(0, th.pile - damage);
+    else th.hp -= damage;
+    th.hitT = 0.12;
+    th.wz += 0.35;
+    if (th.hp <= 0) {
+      this.kill(th);
+      vib(30);
+    }
   }
   startReload() {
     if (magsOf(this.weapon.id) > 0) this.reload = this.weapon.reload;

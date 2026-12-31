@@ -530,12 +530,13 @@ function shots(g, mx, my, unit, depth, xAt, yAt) {
     hot = flare ? '#ff7a2a' : '#ffd36b';
   if (g.lastShot !== seenShot && g.t - g.lastShot < 0.06) {
     seenShot = g.lastShot;
-    if (!flare)
+    if (g.weapon.kind === 'flame') burn(g);
+    else if (!flare)
       parts.push({ k: 'shell', x: mx, y: my, vx: unit * (0.9 + Math.random() * 0.6), vy: -unit * (1.3 + Math.random() * 0.7), r: 0, vr: 12 + Math.random() * 14, t: 0, l: 0.6 });
-    for (let i = 0; i < (big ? 7 : 3); i++)
+    for (let i = 0; i < (g.weapon.kind === 'flame' ? 0 : big ? 7 : 3); i++)
       parts.push({ k: 'smoke', x: mx, y: my, vx: (Math.random() - 0.5) * unit * 0.4, vy: -unit * (0.15 + Math.random() * 0.35), t: 0, l: 0.45 + Math.random() * 0.4, s: unit * (0.03 + Math.random() * 0.03) });
   }
-  for (const tr of g.tracers) {
+  for (const tr of g.weapon.kind === 'flame' ? [] : g.tracers) {
     const d = depth(tr.z),
       tx = xAt(tr.x, d),
       ty = yAt(d) - unit * d * 0.62;
@@ -594,7 +595,82 @@ function shots(g, mx, my, unit, depth, xAt, yAt) {
   }
 }
 // Вспышка у ствола рисуется поверх темноты, чтобы она освещала сцену
+// Струя огнемёта: клубы летят от сопла к цели и растут. Рисуется поверх темноты, как вспышка
+const blaze = [];
+let puff;
+function drawPuff() {
+  puff = document.createElement('canvas');
+  puff.width = puff.height = 64;
+  const c = puff.getContext('2d'),
+    grd = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,238,170,1)');
+  grd.addColorStop(0.28, 'rgba(255,176,56,.85)');
+  grd.addColorStop(0.62, 'rgba(226,74,14,.42)');
+  grd.addColorStop(1, 'rgba(120,20,0,0)');
+  c.fillStyle = grd;
+  c.fillRect(0, 0, 64, 64);
+}
+let fireLast = 0;
+function burn(g) {
+  const tr = g.tracers.at(-1);
+  if (!tr) return;
+  // Клубы одного выстрела выходят по очереди до следующего, чтобы струя не рвалась
+  const step = 1 / g.weapon.rate / 9;
+  for (let i = 0; i < 9; i++)
+    blaze.push({ x: tr.x + (Math.random() - 0.5) * 0.5, z: Math.min(tr.z, 24), t: -i * step, l: 0.3 + Math.random() * 0.08, s: Math.random(), r: Math.random() * 6 });
+  if (tr.hit)
+    for (let i = 0; i < 9; i++)
+      blaze.push({ x: tr.x + (Math.random() - 0.5) * 3.4, z: Math.max(PZ + 0.4, tr.z + (Math.random() - 0.5) * 4), t: -0.2 - Math.random() * 0.14, l: 0.3 + Math.random() * 0.25, s: Math.random(), r: Math.random() * 6, blaze: true });
+}
+function flames(g, mx, my, unit, depth, xAt, yAt) {
+  const now = performance.now() / 1000,
+    dt = Math.min(0.05, now - fireLast || 0);
+  fireLast = now;
+  if (g.weapon.kind !== 'flame' || g.disarmed) blaze.length = 0;
+  if (!blaze.length) return;
+  if (!puff) drawPuff();
+  // Сопло: ствол повёрнут на 0,8 радиана вверх
+  const long = unit * 0.28 * 0.6,
+    nx = mx + long * Math.cos(0.8),
+    ny = my - long * Math.sin(0.8);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = blaze.length - 1; i >= 0; i--) {
+    const o = blaze[i];
+    o.t += dt;
+    if (o.t < 0) continue;
+    const u = o.t / o.l;
+    if (u >= 1) {
+      blaze.splice(i, 1);
+      continue;
+    }
+    const d = depth(o.z),
+      tx = xAt(o.x, d),
+      ty = yAt(d) - unit * d * 0.5;
+    let x, y, r;
+    if (o.blaze) {
+      x = tx;
+      y = ty + unit * d * (0.42 - 0.75 * u - 0.3 * o.s);
+      r = unit * d * (0.2 + 0.2 * o.s) * (0.5 + Math.sin(Math.PI * Math.min(1, u * 1.2)) * 0.8);
+    } else {
+      const q = 1 - (1 - u) ** 1.5;
+      x = nx + (tx - nx) * q + Math.sin(o.r + u * 9) * unit * 0.022 * q;
+      y = ny + (ty - ny) * q - Math.sin(Math.PI * u) * unit * 0.05 + (o.s - 0.5) * unit * 0.05 * q;
+      r = unit * (0.028 + (0.1 + 0.05 * o.s) * Math.sin(Math.PI * Math.min(0.8, u)));
+    }
+    ctx.globalAlpha = o.blaze ? 0.75 * (1 - u) : Math.min(1, u * 14) * (1 - u * u) * 0.8;
+    ctx.drawImage(puff, x - r, y - r * 1.15, r * 2, r * 2.3);
+  }
+  const glow = ctx.createRadialGradient(nx, ny, 0, nx, ny, unit * 0.9);
+  glow.addColorStop(0, 'rgba(255,120,30,.22)');
+  glow.addColorStop(1, 'rgba(255,90,20,0)');
+  ctx.globalAlpha = 0.8 + 0.2 * Math.sin(now * 40);
+  ctx.fillStyle = glow;
+  ctx.fillRect(nx - unit, ny - unit, unit * 2, unit * 2);
+  ctx.restore();
+}
 function muzzleFlash(g, mx, my, unit) {
+  if (g.weapon.kind === 'flame') return;
   const since = g.t - g.lastShot;
   if (since > 0.07) return;
   const k = 1 - since / 0.07,
@@ -1163,6 +1239,7 @@ function world(g) {
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, W, H);
   muzzleFlash(g, mx, my, unit);
+  flames(g, mx, my, unit, depth, xAt, yAt);
   if (g.danger > 0) {
     const pulse = ctx.createRadialGradient(W / 2, H / 2, W * 0.32, W / 2, H / 2, H * 0.57);
     pulse.addColorStop(0, 'transparent');

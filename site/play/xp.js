@@ -19,7 +19,7 @@ function rank(xp = SV.xp) {
 // Уровень игрока, на котором открывается оружие в магазине и локация. Локацию можно открыть и раньше
 // за тушёнку. 11-й уровень набирается примерно к 17-му уровню кампании, 20-й — ко всей кампании и
 // половине Зимника
-const WEAPON_LEVEL = { pistol: 1, sawn: 3, smg: 6, flare: 9, rifle: 12 };
+const WEAPON_LEVEL = { pistol: 1, sawn: 3, smg: 6, flare: 9, rifle: 12, flame: 24 };
 const AREA_LEVEL = { snow: 11, forest: 20 };
 const AREA_CANS = { snow: 100, forest: 150 };
 const passed = (id) => Object.keys((id === 'alley' ? SV : SV.routes?.[id])?.best ?? {}).length;
@@ -79,7 +79,7 @@ const ACH = [
   ['eaten', 'Шведский стол', 'Попадись зомби 25 раз', 60, 25, () => st('deaths')],
   ['rich', 'Карманы звенят', 'Вынеси 50 монет за один забег', 80, 50, () => st('bestCoins')],
   ['gun', 'Из-под полы', 'Купи первый ствол', 60, 1, () => SV.weapons.length - 1],
-  ['arsenal', 'Гаражный арсенал', 'Собери все пять стволов', 400, 5, () => SV.weapons.length],
+  ['arsenal', 'Гаражный арсенал', 'Собери все шесть стволов', 400, 6, () => SV.weapons.length],
   ['tuned', 'Доведено напильником', 'Улучши одно оружие до предела', 250, 15,
     () => Math.max(...WEAP.map((w) => upgradeTypes.reduce((sum, key) => sum + upgradeLevel(w.id, key), 0)))],
   ['stash', 'Кот в мешке', 'Открой 10 сундуков', 80, 10, () => st('chests')],

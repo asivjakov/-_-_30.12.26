@@ -5,7 +5,7 @@ let scr = 'menu',
   ended = false,
   ready = false;
 const sounds = {};
-for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar', 'kick', 'stomp', 'leshy']) sounds[name] = new Audio('art/' + name + '.wav');
+for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar', 'kick', 'stomp', 'leshy', 'flame']) sounds[name] = new Audio('art/' + name + '.wav');
 sounds.wind.loop = true;
 sounds.wind.volume = 0.52;
 function sound(name) {
@@ -381,6 +381,8 @@ function renderArm() {
   ]
     .map(([label, value]) => `<div><b>${value}</b>${label}</div>`)
     .join('');
+  $('wnote').textContent =
+    aw.id === 'flame' ? `Задевает соседних зомби · в Зимнике урон ${damageIn(stats, 'snow')}` : '';
   const wb = $('wbuy'),
     shut = weaponLocked(aw.id);
   wb.textContent = eq
@@ -792,7 +794,7 @@ function loop(n) {
       fireOn(false);
       sound('kick');
     }
-    if (a !== game.lastShot) sound('shot');
+    if (a !== game.lastShot) sound(game.weapon.kind === 'flame' ? 'flame' : 'shot');
     if (b !== game.coins) sound('coin');
     const g = game;
     if (g.state === 'dead' && g.endT < 0.8) scream(g.endT, W, H, g.killer, g.lv.area);

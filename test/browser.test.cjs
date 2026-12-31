@@ -67,10 +67,10 @@ test('A chest grants only unowned skins of its rarity for purchased weapons, the
   assert.equal(m.run('drawPrize()'), null);
 });
 test('All levels and weapon configurations can start and reload', () => {
-  const m = model({ weapons: ['pistol', 'sawn', 'smg', 'rifle', 'flare'] });
+  const m = model({ weapons: ['pistol', 'sawn', 'smg', 'rifle', 'flare', 'flame'] });
   m.run('for(const w of WEAP)SV.mags[w.id]=99');
   assert.equal(m.run('LV.length'), 30);
-  assert.equal(m.run('WEAP.length'), 5);
+  assert.equal(m.run('WEAP.length'), 6);
   assert.equal(m.run('SKINS.length'), 6);
   assert.equal(
     m.run(`LV.every(l=>WEAP.every(w=>{
@@ -101,7 +101,7 @@ test('Upgrades require ownership, funds and a remaining rank', () => {
   assert.equal(loaded.run('new Game(LV[0]).weapon.reload'), 1.2);
 });
 test('Each weapon gains ammo, faster reload and a shorter shot interval after reload of save', () => {
-  for (const id of ['pistol', 'sawn', 'smg', 'rifle', 'flare']) {
+  for (const id of ['pistol', 'sawn', 'smg', 'rifle', 'flare', 'flame']) {
     const m = model({ coins: 0, weapons: [id], weapon: id });
     m.run('SV.coins=3*upgradePrice(SV.weapon,0)');
     assert.equal(m.run('upgradeTypes.every(key=>buyUpgrade(SV.weapon,key))'), true);
@@ -1080,7 +1080,7 @@ test('Achievements are unique and each can be reached', () => {
 });
 test('Weapons need the player level first and coins second', () => {
   const m = model({ coins: 99999, xp: 0 });
-  for (const [id, level] of Object.entries({ sawn: 3, smg: 6, flare: 9, rifle: 12 })) {
+  for (const [id, level] of Object.entries({ sawn: 3, smg: 6, flare: 9, rifle: 12, flame: 24 })) {
     const need = m.run(`{let s=0;for(let n=1;n<${level};n++)s+=nextXP(n);s}`);
     m.run('SV.xp=' + (need - 1));
     assert.equal(m.run(`buyWeapon('${id}')`), false, id);
@@ -1122,4 +1122,22 @@ test('An old save gets XP for cleared levels and keeps its open locations', () =
   assert.equal(m.run("areaLock('snow')"), null);
   const again = model(m.load());
   assert.equal(again.run('SV.xp'), m.run('SV.xp'));
+});
+test('The flamethrower burns neighbours like a rifle round and 50% harder in winter', () => {
+  const m = model({ weapons: ['pistol', 'flame'], mags: { flame: 9 } });
+  const left = (area, level) =>
+    m.run(`{const g=new Game(${level},false,wById('flame'));g.next=Infinity;
+      const z=(at,lane,type='fat')=>{const e=g.zombie(g.dist+at,lane,type,1,20);g.things.push(e);return e};
+      const all=[z(12,1,'walker'),z(16,2,'walker'),z(11,0,'walker'),z(25,1,'walker'),z(13,2,'wolf')];
+      g.shoot();all.map(e=>e.hp+e.type[0]).join()}`);
+  assert.equal(left('alley', 'LV[4]'), '18w,18w,18w,20w,20w');
+  assert.equal(left('snow', 'routes.snow.levels[4]'), '17w,17w,17w,20w,20w');
+  assert.equal(m.run("damageIn(wById('rifle'),'snow')"), 2);
+  assert.equal(m.run("wById('flame').price"), 9000);
+});
+test('Page scripts share one scope without clashing names', () => {
+  const dir = path.join(__dirname, '../site/play');
+  const files = [...fs.readFileSync(path.join(dir, 'index.html'), 'utf8').matchAll(/<script src="([\w.]+\.js)/g)].map((x) => x[1]);
+  assert.ok(files.length >= 7);
+  assert.doesNotThrow(() => new vm.Script(files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n')));
 });

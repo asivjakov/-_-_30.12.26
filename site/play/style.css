@@ -1609,3 +1609,5 @@ hr {
   100% { transform: translateY(-24px); opacity: 0; }
 }
 #ach-count { min-width: 44px; text-align: right; font-size: 15px; color: #ffd98a; white-space: nowrap; }
+#wnote { margin: 6px 0 0; font-size: 12px; text-align: center; color: #ffb06a; }
+#wnote:empty { display: none; }

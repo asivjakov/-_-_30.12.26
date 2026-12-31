@@ -235,6 +235,8 @@ class Game {
       next: 34,
       delivery: null,
       snowballs: [],
+      snowman: null,
+      rimeUntil: 0,
       splats: [],
       until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
       laneLockUntil: 0,
@@ -329,7 +331,25 @@ class Game {
       bear.leap = Math.min(1, bear.leap + activeDt / .24);
     }
   }
+  advanceJanitor(th, gap) {
+    if (th.thrown || gap < -.8) return;
+    // Once the shovel is cleared, subsequent shots reach the janitor.
+    const stage = gap <= 10 ? 4 : gap <= 18 ? 3 : gap <= 28 ? 2 : 1;
+    if (th.pile > 0) th.pile += Math.max(0, stage - th.stage);
+    th.stage = Math.max(stage, th.stage);
+    if (gap > .5) return;
+    th.thrown = true;
+    th.pile = 0;
+    this.snowman = {x: th.x, start: this.t};
+  }
   updateSnow() {
+    if (this.snowman && this.t >= this.snowman.start + .55) {
+      this.snowman = null;
+      if (this.t >= this.until.shield) {
+        this.rimeUntil = this.t + 5;
+        vib([55, 30, 65]);
+      }
+    }
     for (let i = this.snowballs.length - 1; i >= 0; i--) {
       const ball = this.snowballs[i];
       if (this.t < ball.impact) continue;
@@ -449,6 +469,7 @@ class Game {
       const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
       // Screen attacks fly independently of lane-targeted projectiles.
+      if (th.type === 'janitor' && activeDt > 0) this.advanceJanitor(th, z - PZ);
       if (th.snowball && activeDt > 0 && z > PZ && z - PZ <= closingSpeed * 1.65) {
         th.snowball = false;
         this.snowballs.push({
@@ -551,6 +572,7 @@ class Game {
       type,
       v,
       hp,
+      ...(type === 'janitor' ? {pile: 1, stage: 1} : {}),
       snowball: type === 'walker' && this.lv.area === 'snow' && Math.random() < .15,
       seed: Math.random(),
       switched: false,
@@ -594,9 +616,11 @@ class Game {
         continue;
       }
       // Space the officers beyond the duration of a whistle and leave a wave behind them.
-      if (levelNumber >= 20 && z >= this.copAt && z < lv.length - 110) {
+      if (levelNumber >= (lv.area === 'snow' ? 21 : 20) && z >= this.copAt && z < lv.length - 110) {
         const lane = Math.floor(R() * 3);
-        this.things.push(this.zombie(z, lane, 'cop', 4.5, 4));
+        this.things.push(lv.area === 'snow'
+          ? this.zombie(z, lane, 'janitor', 2, 2)
+          : this.zombie(z, lane, 'cop', 4.5, 4));
         this.coinsAt(z, [lane]);
         this.copAt = z + 260;
         this.next += lv.gap + 9;
@@ -703,7 +727,8 @@ class Game {
       }
     }
     if (tg) {
-      tg.hp -= w.damage;
+      if (tg.pile > 0) tg.pile = Math.max(0, tg.pile - w.damage);
+      else tg.hp -= w.damage;
       tg.hitT = 0.12;
       tg.wz += 0.35;
       this.tracers.push({ x: tg.x, z: best, hit: true, age: 0 });

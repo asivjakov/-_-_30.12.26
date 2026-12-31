@@ -1539,3 +1539,9 @@ hr {
 @keyframes snowFall {
   to { transform: translate(var(--swipe), 85cqh) rotate(34deg); opacity: .1; }
 }
+#rime {
+  position: absolute;
+  inset: 0;
+  background: #d3ebff29 url(art/rime.webp?v=64) center / 100% 100%;
+  pointer-events: none;
+}

@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -225,6 +225,7 @@ function line(x, y, u, v, c, width) {
 // The officer uses a compact 4 × 2 sheet. Other characters use 8 × 8.
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
+  janitor: { sheet: 'janitor', columns: 2, order: [0,1,2,3] },
   bear: { sheet: 'bear', columns: 2, order: [0,1,2,3] },
   maiden: { sheet: 'maiden', columns: 4, order: [0,1,2,3,4,5,6,7] },
   skier: { sheet: 'skier', columns: 4, order: [0,1,2,3,4,5,6,7] },
@@ -271,7 +272,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.snowWalker || gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.janitor || gait === gaits.snowWalker || gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h * (gait.feet?.[index] ?? 1),
     width,
     h,
@@ -364,6 +365,16 @@ function drawSkier(th, t, h) {
     drawPose(gaits.skier, frame, h, h * .75);
   }
 }
+// Tight sprite bounds in the 960px atlas. Keep each stage on the shovel edge.
+const snowShapes = [
+  [8, 177, 461, 172], [480, 0, 475, 355],
+  [28, 492, 402, 464], [461, 355, 496, 604],
+];
+function drawPile(stage, x, y, width) {
+  const [sx, sy, sw, sh] = snowShapes[stage-1];
+  const h = width * sh / sw;
+  ctx.drawImage(art.snowman, sx, sy, sw, sh, x-width/2, y-h, width, h);
+}
 function enemyGait(type, location) {
   if (type === 'walker' && location === 'forest') return gaits.forestWalker;
   if (type === 'walker' && location === 'snow') return gaits.snowWalker;
@@ -411,6 +422,14 @@ function drawEnemy(th, t, h, width, shot, location) {
     ctx.rotate(-0.45 + lift);
     ctx.drawImage(vodka, -h * 0.055, -h * 0.26, h * 0.11, h * 0.33);
     ctx.restore();
+  }
+  if (gait === gaits.janitor) {
+    drawPose(gait, index, h, h);
+    if (th.pile && th.dieT < 0) {
+      const size = h * (.37 + th.pile * .055);
+      drawPile(th.pile, 0, h*.045, size);
+    }
+    return;
   }
   if (gait === gaits.snowWalker) {
     // Both rows lead with the same boot. Mirror the second half of the stride.
@@ -1066,6 +1085,13 @@ function world(g) {
   const mx = pivotX + handX * Math.cos(lean) - handY * Math.sin(lean),
     my = pivotY + handX * Math.sin(lean) + handY * Math.cos(lean);
   shots(g, mx, my, unit, depth, xAt, yAt);
+  if (g.snowman) {
+    const u = cl((g.t - g.snowman.start) / .55);
+    const size = unit * (.57 + 4.6*u*u);
+    const x = xAt(g.snowman.x, .79) * (1-u) + W*.5*u;
+    const y = H*(.73 - .24*Math.sin(Math.PI*u) - .22*u) + size*.83*u;
+    drawPile(4, x, y, size);
+  }
   for (const ball of g.snowballs) {
     const u = cl(1 - (ball.impact - g.t) / .6);
     const d = depth(PZ + ball.distance);
@@ -1332,6 +1358,11 @@ function scream(t, w, h, killer, location) {
     const width = w * (1.3 + 2.8 * cl(t / .24));
     ctx.drawImage(art.sled, (w - width) / 2 + shake, h * .32 - width * .20,
       width, width * art.sled.height / art.sled.width);
+    return;
+  }
+  if (killer === 'janitor') {
+    const size = w * (3.4 + 2.8 * cl(t/.24));
+    ctx.drawImage(art.janitor, 0, 0, 512, 512, (w-size)/2+shake, h*.39-size*.18, size, size);
     return;
   }
   if (killer === 'cop') {

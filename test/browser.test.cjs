@@ -588,7 +588,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   });
   for (const file of ['engine.js','scene.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
-  const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal',
+  const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal', janitor:'janitor',
     fat:'heavy', maiden:'maidenFace', skier:'skierFace', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
   for (const name of [...Object.values(portraits), 'snowWalker', 'snowFace', 'snowMenu', 'forestWalker', 'forestFace', 'forestMenu']) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
@@ -864,4 +864,29 @@ test('Snow survives flight independently, wipes separately and expires after 20 
   assert.ok(run('g.splats.length===1 && g.splats[0]===mark'));
   assert.equal(run('g.t=mark.until;g.updateSnow();g.splats.length'),0);
   assert.equal(run('g.until.shield=g.t+1;g.snowballs.push({impact:g.t});g.updateSnow();g.splats.length'),0);
+});
+
+test('Winter has no cops and replaces them with janitors from 21', () => {
+  const {run} = model();
+  assert.ok(run(`routes.snow.levels.every(lv => {
+    const g = new Game(lv); g.dist = lv.length; g.spawn();
+    return !g.things.some(t => t.type === 'cop') &&
+      g.things.some(t => t.type === 'janitor') === (lv.index >= 20);
+  })`));
+});
+test('Snow grows in four stages and absorbs even a flare without damage spilling through', () => {
+  const {run} = model();
+  run(`const g = new Game(routes.snow.levels[20],false,wById('flare'));
+    const j = g.zombie(12,1,'janitor',2,2); g.things=[j];g.next=Infinity;g.ammo=2`);
+  assert.equal(run('[35,25,15,8].map(x=>{g.advanceJanitor(j,x);return j.pile}).join()'),'1,2,3,4');
+  assert.ok(run('g.shoot(); j.pile===0 && j.hp===2'));
+  assert.ok(run('g.cd=0;g.shoot();g.update(.01);j.dieT>=0 && !g.snowman'));
+});
+test('Passing a janitor launches one snowman, ice lasts five seconds and shield blocks it', () => {
+  const {run} = model();
+  run(`const g=new Game(routes.snow.levels[20]);g.next=Infinity;
+    const j=g.zombie(PZ+.6,0,'janitor',2,2);g.things=[j];g.update(.01)`);
+  assert.ok(run('j.thrown && g.snowman && !g.rimeUntil'));
+  assert.ok(run('g.t+=.56;g.updateSnow();!g.snowman && g.rimeUntil===g.t+5'));
+  assert.ok(run('g.rimeUntil=0;g.until.shield=g.t+1;g.snowman={start:g.t-.6};g.updateSnow();!g.rimeUntil'));
 });

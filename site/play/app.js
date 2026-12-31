@@ -320,7 +320,8 @@ function renderMagbox(g) {
 }
 function start(i) {
   const w = wById(SV.weapon);
-  $('glass').replaceChildren();
+  $('rime').hidden = true;
+  $('glass').replaceChildren($('rime'));
   snowMarks.clear();
   game = new Game(routes[area].levels[i], false, w);
   renderPowers();
@@ -432,6 +433,10 @@ document.addEventListener('visibilitychange', () => {
 // Only the packed centre takes gestures. Transparent edges pass through to the game.
 const snowMarks = new Map();
 function renderSnow(g) {
+  const ice = $('rime');
+  const remaining = g.rimeUntil - g.t;
+  ice.hidden = remaining <= 0 || g.state !== 'run';
+  if (!ice.hidden) ice.style.opacity = .85 * Math.pow(remaining / 5, .72);
   for (const [mark, node] of snowMarks) {
     if (g.state === 'run' && g.splats.includes(mark)) continue;
     node.remove();

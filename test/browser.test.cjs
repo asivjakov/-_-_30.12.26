@@ -842,3 +842,26 @@ test('Maiden cannot steal through a shield, freeze, death or two lanes. Direct c
     assert.equal(run('g.killer || g.state'), action.includes('lane=0') ? 'maiden':'run');
   }
 });
+
+test('Only winter walkers roll a 15% snowball chance once at spawn', () => {
+  const {run} = model();
+  run("const g=new Game(routes.snow.levels[0]); Math.random=()=>.14999");
+  assert.ok(run("g.zombie(18,0,'walker',1,1).snowball"));
+  assert.ok(run("!g.zombie(18,0,'sled',1,1).snowball && !new Game(LV[0]).zombie(18,0,'walker',1,1).snowball"));
+  assert.ok(run("Math.random=()=>.15; !g.zombie(18,0,'walker',1,1).snowball"));
+});
+
+test('Snow survives flight independently, wipes separately and expires after 20 seconds', () => {
+  const {run} = model();
+  run(`const g=new Game(routes.snow.levels[0]); g.next=Infinity; Math.random=()=>0;
+    const z=g.zombie(PZ+12,0,'walker',1,1); g.things=[z];
+    g.until.slow=.1; g.update(.05)`);
+  assert.equal(run('g.snowballs.length'),0);
+  assert.equal(run('g.update(.1); g.update(.05); g.snowballs.length'),1);
+  run('g.kill(z); g.t=g.snowballs[0].impact; g.updateSnow(); const mark=g.splats[0]');
+  assert.ok(run('mark.until===g.t+20 && !g.snowballs.length'));
+  run('g.splats.push({until:g.t+30});g.wipeSnow(g.splats[1]);g.t+=19.999;g.updateSnow()');
+  assert.ok(run('g.splats.length===1 && g.splats[0]===mark'));
+  assert.equal(run('g.t=mark.until;g.updateSnow();g.splats.length'),0);
+  assert.equal(run('g.until.shield=g.t+1;g.snowballs.push({impact:g.t});g.updateSnow();g.splats.length'),0);
+});

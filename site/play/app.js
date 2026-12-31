@@ -320,6 +320,8 @@ function renderMagbox(g) {
 }
 function start(i) {
   const w = wById(SV.weapon);
+  $('glass').replaceChildren();
+  snowMarks.clear();
   game = new Game(routes[area].levels[i], false, w);
   renderPowers();
   paused = false;
@@ -427,6 +429,48 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ================= УПРАВЛЕНИЕ ================= */
+// Only the packed centre takes gestures. Transparent edges pass through to the game.
+const snowMarks = new Map();
+function renderSnow(g) {
+  for (const [mark, node] of snowMarks) {
+    if (g.state === 'run' && g.splats.includes(mark)) continue;
+    node.remove();
+    snowMarks.delete(mark);
+  }
+  if (g.state !== 'run') return;
+  for (const mark of g.splats) {
+    if (snowMarks.has(mark)) continue;
+    const node = document.createElement('div');
+    node.className = 'snow-mark';
+    node.style.left = mark.x * 100 + '%';
+    node.style.top = mark.y * 100 + '%';
+    node.setAttribute('aria-label', 'Смахните снег');
+    const grip = document.createElement('div');
+    node.append(grip);
+    let touch;
+    grip.onpointerdown = e => {
+      if (paused || touch) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      touch = e;
+    };
+    grip.onpointermove = grip.onpointerup = e => {
+      if (touch?.pointerId !== e.pointerId || paused || game !== g) return;
+      const dx = e.clientX - touch.clientX, dy = e.clientY - touch.clientY;
+      if (Math.hypot(dx, dy) < 22) return;
+      touch = null;
+      g.wipeSnow(mark);
+      snowMarks.delete(mark);
+      grip.style.pointerEvents = 'none';
+      node.style.setProperty('--swipe', Math.sign(dx) * 18 + 'cqw');
+      node.classList.add('fall');
+      node.onanimationend = () => node.remove();
+    };
+    grip.onlostpointercapture = () => { touch = null; };
+    snowMarks.set(mark, node);
+    $('glass').append(node);
+  }
+}
 let ps = null;
 cv.addEventListener('pointerdown', (e) => {
   if (scr !== 'game' || paused || ps) return;
@@ -542,6 +586,7 @@ function loop(n) {
       b = game.coins,
       before = game.t;
     game.update(dt);
+    if (game.lv.area === 'snow') renderSnow(game);
     renderPowers();
     if (game.state === 'run' && before < game.whistleAt && game.t >= game.whistleAt) sound('whistle');
     if (game.state === 'run' && game.roarAt > before) sound('roar');

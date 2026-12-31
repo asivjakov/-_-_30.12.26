@@ -1506,3 +1506,36 @@ hr {
 @media (prefers-reduced-motion: reduce) {
   [data-theme="snow"] #lunge, [data-theme="snow"] #lunge::after { animation: none; }
 }
+
+#glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+#game:has(#panel:not([hidden])) #glass { visibility: hidden; }
+.snow-mark {
+  position: absolute;
+  width: min(58cqw, 32cqh);
+  aspect-ratio: 1;
+  background: url(art/splat.webp?v=64) center/contain no-repeat;
+  translate: -50% -50%;
+  filter: drop-shadow(0 5px 5px #071e3480);
+  animation: snowHit .19s ease-out;
+}
+.snow-mark > div {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.snow-mark.fall { animation: snowFall .42s ease-in forwards; }
+@keyframes snowHit {
+  from { transform: scale(.46); }
+  55% { transform: scale(1.09); }
+}
+@keyframes snowFall {
+  to { transform: translate(var(--swipe), 85cqh) rotate(34deg); opacity: .1; }
+}

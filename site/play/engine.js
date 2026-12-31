@@ -234,6 +234,8 @@ class Game {
       things: [],
       next: 34,
       delivery: null,
+      snowballs: [],
+      splats: [],
       until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
       laneLockUntil: 0,
       maidenAt: 180,
@@ -327,6 +329,21 @@ class Game {
       bear.leap = Math.min(1, bear.leap + activeDt / .24);
     }
   }
+  updateSnow() {
+    for (let i = this.snowballs.length - 1; i >= 0; i--) {
+      const ball = this.snowballs[i];
+      if (this.t < ball.impact) continue;
+      this.snowballs.splice(i, 1);
+      if (this.t < this.until.shield) continue;
+      this.splats.push({ x: ball.x, y: ball.y, until: this.t + 20 });
+      vib(30);
+    }
+    while (this.splats.length && this.splats[0].until <= this.t) this.splats.shift();
+  }
+  wipeSnow(mark) {
+    const i = this.splats.indexOf(mark);
+    if (i >= 0) this.splats.splice(i, 1);
+  }
   updateDelivery(dt) {
     const shot = this.delivery;
     if (!shot) return;
@@ -392,6 +409,7 @@ class Game {
     this.px += (laneX(this.lane) - this.px) * Math.min(1, dt * 16);
     this.updateDelivery(dt);
     if (this.state !== 'run') return;
+    if (lv.area === 'snow') this.updateSnow();
     this.spawn();
     // Traps stay on the road independently of the thrower and cannot be shot.
     for (let i = this.crackers.length - 1; i >= 0; i--) {
@@ -430,6 +448,14 @@ class Game {
       else th.wz -= th.v * enemyDt;
       const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
+      // Screen attacks fly independently of lane-targeted projectiles.
+      if (th.snowball && activeDt > 0 && z > PZ && z - PZ <= closingSpeed * 1.65) {
+        th.snowball = false;
+        this.snowballs.push({
+          from: th.x, distance: z - PZ, impact: this.t + .6,
+          x: .25 + Math.random() * .5, y: .32 + Math.random() * .24,
+        });
+      }
       if (activeDt > 0 && throws[th.type] && !th.thrown && !this.delivery &&
           z > PZ && z - PZ <= closingSpeed * throws[th.type].approach) {
         const safeLane = th.type === 'frost' ? Math.floor(Math.random() * 3) : -1;
@@ -525,6 +551,7 @@ class Game {
       type,
       v,
       hp,
+      snowball: type === 'walker' && this.lv.area === 'snow' && Math.random() < .15,
       seed: Math.random(),
       switched: false,
       hitT: 0,

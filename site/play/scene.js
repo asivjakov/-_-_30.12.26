@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -1066,6 +1066,16 @@ function world(g) {
   const mx = pivotX + handX * Math.cos(lean) - handY * Math.sin(lean),
     my = pivotY + handX * Math.sin(lean) + handY * Math.cos(lean);
   shots(g, mx, my, unit, depth, xAt, yAt);
+  for (const ball of g.snowballs) {
+    const u = cl(1 - (ball.impact - g.t) / .6);
+    const d = depth(PZ + ball.distance);
+    const x = (xAt(ball.from, d) - unit*d*.17) * (1-u) + ball.x*W*u;
+    const y = (yAt(d) - unit*d*.73) * (1-u) + ball.y*H*u - H*.13*Math.sin(Math.PI*u);
+    const r = unit * (.1*d + .29*u**4);
+    disc(x, y, r, r, '#bdd6eb');
+    disc(x-r*.1, y-r*.12, r*.86, r*.85, '#f4fbff');
+    ctx.drawImage(art.splat, x-r*1.35, y-r*1.35, r*2.7, r*2.7);
+  }
   if (g.kick) drawDisarm(g, unit, xAt, py);
   if (shot?.launched) {
     const u = cl((shot.age - shot.aim) / shot.flight);

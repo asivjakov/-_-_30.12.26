@@ -695,3 +695,35 @@ test('Winter has 30 levels with cycling scenes and evenly rising speed', () => {
   assert.equal(run("new Game(routes.snow.levels[29]).zombie(0,0,'runner',10,1).v"), 12.9);
   assert.equal(run("new Game(LV[29]).zombie(0,0,'runner',10,1).v"), 10);
 });
+
+test('Polar bears spawn only in winter starting at level eight', () => {
+  const {run} = model();
+  assert.ok(run(`Object.values(routes).every(route => route.levels.every(lv => {
+    const g = new Game(lv);
+    g.dist = lv.length;
+    g.spawn();
+    return g.things.some(z => z.type === 'bear') === (lv.area === 'snow' && lv.index >= 7);
+  }))`));
+});
+test('Bear warns only its lane, leaps one second later and can be dodged or shielded', () => {
+  for (const index of [7,29]) for (const action of ['stay','sidestep','shield','other']) {
+    const {run} = model();
+    run(`function onEnd() {}
+      const g = new Game(routes.snow.levels[${index}]);
+      const b = g.zombie(74, ${action === 'other' ? 0 : 1}, 'bear', 7, 4);
+      g.things=[b]; g.next=Infinity;
+      function advance(n){while(n--)g.update(.01)}
+      for(let i=0;i<500 && b.windup == null;i++) advance(1);
+      const start=g.t;`);
+    assert.equal(run('b.windup'),1);
+    assert.equal(run('g.roarAt === start'),action !== 'other');
+    run('advance(99)');
+    assert.ok(run('b.windup > 0 && !b.leapSpeed'));
+    if(action === 'sidestep') run('g.move(1)');
+    if(action === 'shield') run('g.until.shield=g.t+5');
+    run('advance(1)');
+    assert.ok(run('b.windup === 0 && b.leapSpeed > b.v && b.wz-g.dist-PZ < (g.lv.speed+b.v)*.8'));
+    run('advance(30)');
+    assert.equal(run('g.killer || g.state'),action === 'stay' ? 'bear' : 'run');
+  }
+});

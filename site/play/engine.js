@@ -236,6 +236,8 @@ class Game {
       until: { shield: 0, slow: 0, volley: 0, magnet: 0 },
       laneLockUntil: 0,
       frostAt: 95,
+      bearAt: 150,
+      roarAt: -1,
       drunkUntil: 0,
       drunkAt: 235,
       nextThrower: 0,
@@ -295,6 +297,30 @@ class Game {
     this.endT = 0;
     this.trigger = false;
     onEnd();
+  }
+  advanceBear(bear, activeDt, enemyDt) {
+    if (!activeDt) return;
+    // Warn one second before the leap. The courier releases at 0.8 s to contact.
+    const gap = bear.wz - this.dist - PZ;
+    if (bear.windup == null) {
+      bear.wz -= bear.v * enemyDt;
+      const closing = this.lv.speed + bear.v * (this.boostLeft > 0 ? 2 : 1);
+      const launch = courierTiming.approach - courierTiming.aim - .08;
+      if (gap > 0 && gap - bear.v * enemyDt <= closing * (1 + launch)) {
+        bear.windup = 1;
+        if (this.lane === bear.lane) this.roarAt = this.t;
+      }
+    } else if (bear.windup > 0) {
+      bear.wz -= bear.v * enemyDt;
+      bear.windup = Math.max(0, bear.windup - activeDt);
+      if (bear.windup < 1e-8) {
+        bear.windup = 0;
+        bear.leapSpeed = Math.max(bear.v, (gap - bear.v * enemyDt) / .24 - this.lv.speed);
+      }
+    } else {
+      bear.wz -= bear.leapSpeed * activeDt;
+      bear.leap = Math.min(1, bear.leap + activeDt / .24);
+    }
   }
   updateDelivery(dt) {
     const shot = this.delivery;
@@ -382,7 +408,8 @@ class Game {
       }
       th.hitT = Math.max(0, th.hitT - dt);
       const previousZ = th.wz - this.dist + lv.speed * dt;
-      th.wz -= th.v * enemyDt;
+      if (th.type === 'bear') this.advanceBear(th, activeDt, enemyDt);
+      else th.wz -= th.v * enemyDt;
       const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
       if (activeDt > 0 && throws[th.type] && !th.thrown && !this.delivery &&
@@ -447,6 +474,7 @@ class Game {
     v *= this.lv.rush ?? 1;
     return {
       coin: false,
+      leap: 0,
       wz,
       lane,
       x: laneX(lane),
@@ -476,6 +504,14 @@ class Game {
         this.coinsAt(z, [lane]);
         this.frostAt = z + 180 + R() * 40;
         this.next += lv.gap + 22;
+        continue;
+      }
+      if (lv.area === 'snow' && levelNumber >= 8 && z >= this.bearAt && z < lv.length - 45) {
+        const lane = Math.floor(R() * 3);
+        this.things.push(this.zombie(z, lane, 'bear', 7, 4));
+        this.coinsAt(z, [lane]);
+        this.bearAt = z + 210 + R() * 35;
+        this.next += lv.gap + 14;
         continue;
       }
       // Space the officers beyond the duration of a whistle and leave a wave behind them.

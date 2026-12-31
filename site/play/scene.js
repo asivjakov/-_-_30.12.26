@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -225,6 +225,7 @@ function line(x, y, u, v, c, width) {
 // The officer uses a compact 4 × 2 sheet. Other characters use 8 × 8.
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
+  bear: { sheet: 'bear', columns: 2, order: [0,1,2,3] },
   frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
   drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
@@ -250,7 +251,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.bear || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h,
     width,
     h,
@@ -301,7 +302,9 @@ function drawEnemy(th, t, h, width, shot) {
   const gait = th.type === 'courier' ? gaits.runner : gaits[th.type],
     death = cl(th.dieT / 0.5);
   const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
-  const index = pose(gait, cycle);
+  const index = th.type === 'bear'
+    ? (th.windup === 0 ? 3 : [0, 1, 0, 2][pose(gait, cycle)])
+    : pose(gait, cycle);
   const sway = Math.sin(cycle * tau),
     turn = (th.tx - th.x) / 1.8;
   const limp = th.type === 'walker' ? 0.028 : th.type === 'babka' ? 0.04 : 0.014;
@@ -311,6 +314,10 @@ function drawEnemy(th, t, h, width, shot) {
     h * limp * sway * 0.45,
     h * (0.018 - 0.009 * Math.cos(2 * tau * cycle) + th.hitT * 0.12),
   );
+  if (th.type === 'bear') {
+    ctx.translate(0, -h * .34 * Math.sin(Math.PI * th.leap));
+    if (th.windup > 0) ctx.scale(1, .78 + .22 * th.windup);
+  }
   // Попадание: зомби дёргается и отшатывается
   const stagger = th.hitT > 0 ? (th.seed > 0.5 ? 1 : -1) * th.hitT * 1.7 : 0;
   ctx.rotate(limp * sway + turn * 0.18 + death * 1.2 + stagger);
@@ -879,8 +886,8 @@ function world(g) {
       ctx.textBaseline = 'middle';
       ctx.fillText('★', 0, 0);
     } else {
-      const h = unit * d * (th.fat ? 1.5 : 1.19);
-      drawEnemy(th, g.t + g.extraStride, h, th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery);
+      const h = unit * d * (th.type === 'bear' ? 1 : th.fat ? 1.5 : 1.19);
+      drawEnemy(th, g.t + g.extraStride, h, th.type === 'bear' ? h : th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery);
     }
     ctx.restore();
   }
@@ -1105,6 +1112,25 @@ function scream(t, w, h, killer) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
+  if (killer === 'bear') {
+    // Spring forward from below, then recoil on impact and snap at the lens.
+    const jump = cl(t / .16);
+    const impact = Math.max(0, t - .16);
+    const kick = Math.sin(impact * 38) * Math.exp(-impact * 5);
+    ctx.save();
+    ctx.translate(w * .5 + shake, h * (.52 + .26 * (1 - jump) - .1 * Math.sin(Math.PI * jump) + .05 * kick));
+    ctx.rotate(.1 * kick - .13 * (1 - jump));
+    if (jump < 1) {
+      const size = w * (.84 + 2.2 * jump * jump);
+      ctx.translate(0, size * .42);
+      drawPose(gaits.bear, 3, size, size);
+    } else {
+      const size = Math.max(w, h / 1.5) * (1.14 + .26 * kick + .8 * impact);
+      ctx.drawImage(art.bearFace, -size / 2, -size * (.64 + .32 * impact), size, size * 1.5);
+    }
+    ctx.restore();
+    return;
+  }
   if (killer === 'cop') {
     const cell = art.signal.width / 3, size = w * (1.65 + t);
     ctx.drawImage(art.signal, 2, 2, cell - 4, cell - 4, (w - size) / 2 + shake, 0, size, size);

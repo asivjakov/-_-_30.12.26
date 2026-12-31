@@ -17,13 +17,14 @@ addEventListener('resize', resize);
 // Номер обстановки: на Зимнике повторяется по кругу, на других маршрутах совпадает с уровнем
 const sceneOf = (g) => g.lv.scene ?? g.lv.index;
 const winterSkies = ['frostworks', 'town', 'plant', 'radar', 'relay', 'redStar'];
+const smooth48 = new Set(['janitor','bear','bearLeap','bigfoot','drunk','cop','frost','pyro','skier','maiden','snowWalker','forestWalker','yaga','hunter','wolf','werewolf','cannibal','leshy']);
 async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'woods', 'witch', 'wolves', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (smooth48.has(name) ? 109 : name === 'skierFace' ? 98 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -210,22 +211,23 @@ function line(x, y, u, v, c, width) {
   ctx.strokeStyle = c;
   ctx.stroke();
 }
-// The officer uses a compact 4 × 2 sheet. Other characters use 8 × 8.
+// Core characters use 8 × 8 (64 frames); seasonal & special zombies use 8 × 6 (48 smooth frames).
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
+const frames48 = Array.from({ length: 48 }, (_, i) => i);
 const gaits = {
-  janitor: { sheet: 'janitor', columns: 2, order: [0,1,2,3] },
-  bear: { sheet: 'bear', columns: 2, order: [0,1,2,3] },
-  maiden: { sheet: 'maiden', columns: 4, order: [0,1,2,3,4,5,6,7] },
-  skier: { sheet: 'skier', columns: 4, order: [0,1,2,3,4,5,6,7] },
-  pyro: { sheet: 'pyro', columns: 4, feet: [.935,.95,.965,.955,.965,.955,.95,.965], order: [0,1,2,3,4,5,6,7] },
-  frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
-  drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
-  cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
-  bigfoot: { sheet: 'bigfoot', columns: 2, order: [0,1,2,3] },
+  janitor: { sheet: 'janitor', columns: 8, order: frames48 },
+  bear: { sheet: 'bear', columns: 8, order: frames48 },
+  maiden: { sheet: 'maiden', columns: 8, order: frames48 },
+  skier: { sheet: 'skier', columns: 8, order: frames48 },
+  pyro: { sheet: 'pyro', columns: 8, order: frames48 },
+  frost: { sheet: 'frost', columns: 8, order: frames48 },
+  drunk: { sheet: 'drunk', columns: 8, order: frames48 },
+  cop: { sheet: 'cop', columns: 8, order: frames48 },
+  bigfoot: { sheet: 'bigfoot', columns: 8, order: frames48 },
   fat: { sheet: 'heavy', columns: 8, order: frames64 },
   hero: { sheet: 'hero', columns: 8, order: frames64 },
-  forestWalker: { sheet: 'forestWalker', columns: 4, feet: [.98,.98,.98,.97,.99,.99,.99,.99], order: [0,1,2,3,4,5,6,7] },
-  snowWalker: { sheet: 'snowWalker', columns: 4, feet: [.99,.99,.99,.95,.99,.99,.99,.99], order: [0,1,2,3,4,5,6,7] },
+  forestWalker: { sheet: 'forestWalker', columns: 8, order: frames48 },
+  snowWalker: { sheet: 'snowWalker', columns: 8, order: frames48 },
   walker: { sheet: 'walker', columns: 8, order: frames64 },
   runner: { sheet: 'dash', columns: 8, order: frames64 },
   babka: { sheet: 'granny', columns: 8, order: frames64 },
@@ -239,21 +241,6 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
   const columns = gait.columns ?? 8,
     w = img.width / columns,
     row = (img.height * columns) / gait.order.length;
-  if (gait === gaits.forestWalker) {
-    // Mirror only the legs on the return step so the satchel stays on one shoulder.
-    const x = (index % columns) * w + 1, y = Math.floor(index / columns) * row + 1;
-    const top = -h * gait.feet[index];
-    const split = index < 4 ? 1 : .53;
-    ctx.drawImage(img, x, y, w-2, (row-2)*split, -width/2, top, width, h*split);
-    if (split < 1) {
-      ctx.save();
-      ctx.scale(-1, 1);
-      ctx.drawImage(img, x, y+(row-2)*split, w-2, (row-2)*(1-split),
-        -width/2, top+h*split, width, h*(1-split));
-      ctx.restore();
-    }
-    return;
-  }
   // Slight inset keeps adjacent cells out of the bilinear filter at small sizes.
   ctx.drawImage(
     img,
@@ -261,7 +248,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.bigfoot || gait === gaits.janitor || gait === gaits.snowWalker || gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.bigfoot || gait === gaits.janitor || gait === gaits.snowWalker || gait === gaits.forestWalker || gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h * (gait.feet?.[index] ?? 1),
     width,
     h,
@@ -365,14 +352,10 @@ function drawPile(stage, x, y, width) {
   const h = width * sh / sw;
   ctx.drawImage(art.snowman, sx, sy, sw, sh, x-width/2, y-h, width, h);
 }
-const woodland = {
-  yaga: ['witch',0,484], hunter:['witch',490,534],
-  wolf:['wolves',0,510], werewolf:['wolves',514,510],
-  cannibal:['woods',0,477], leshy:['woods',493,507],
-};
+const woodland = new Set(['yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy']);
 function forestSprite(type, frame, w, h) {
-  const [name, top, height] = woodland[type];
-  ctx.drawImage(art[name],frame*256+2,top,252,height,-w/2,-h,w,h);
+  const img = art[type], cw = img.width / 8, ch = img.height / 6;
+  ctx.drawImage(img, (frame % 8) * cw + 1, Math.floor(frame / 8) * ch + 1, cw - 2, ch - 2, -w / 2, -h, w, h);
 }
 function forestEffects(g, depth, xAt, yAt, unit) {
   ctx.save();
@@ -388,10 +371,11 @@ function forestEffects(g, depth, xAt, yAt, unit) {
     const age = 5-(g.curseUntil-g.t);
     const reach = cl(age*4)*cl((1.9-age)*3);
     if (reach>0) {
+      const img = art.leshy, cw = img.width / 8, ch = img.height / 6;
       ctx.save();
       ctx.translate(W*(.5+g.curseSide*(.85-.44*reach)),H*.4);
       ctx.rotate(-g.curseSide*.23 + .035*Math.sin(age*20));
-      ctx.drawImage(art.woods,2,493,252,239,-W*.35,-W*.32,W*.7,W*.68);
+      ctx.drawImage(img, 1, 1, cw - 2, ch * .47, -W*.35, -W*.32, W*.7, W*.68);
       ctx.restore();
     }
   }
@@ -419,22 +403,20 @@ function enemyGait(type, location) {
 function drawEnemy(th, t, h, width, shot, location) {
   if (th.type === 'skier') return drawSkier(th, t, h);
   if (th.type === 'sled') return drawSled(th, t, h * .74);
-  if (woodland[th.type]) {
+  if (woodland.has(th.type)) {
     const phase = (t * Math.min(2.6,.7+th.v*.07)+th.seed)*4;
     ctx.globalAlpha *= 1-cl(th.dieT/.5);
     disc(0,0,width*.37,h*.04,'#0009');
     ctx.rotate(.035*Math.sin(phase*Math.PI/2)+cl(th.dieT/.5)*1.3);
     const rise = .015*Math.sin(phase*Math.PI);
     ctx.translate(0,h*rise);
-    forestSprite(th.type,Math.floor(phase)&3,th.fat ? width : h*(th.type === 'werewolf' ? .65 : .5),h*(1+th.hitT));
+    forestSprite(th.type,((Math.floor(phase*12)%48)+48)%48,th.fat ? width : h*(th.type === 'werewolf' ? .65 : .5),h*(1+th.hitT));
     return;
   }
   const gait = enemyGait(th.type, location),
     death = cl(th.dieT / 0.5);
   const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
-  const index = th.raisingFoot ? 2 : th.stomped ? 3 : th.type === 'bear'
-    ? (th.windup === 0 ? 3 : [0, 1, 0, 2][pose(gait, cycle)])
-    : pose(gait, cycle);
+  const index = th.raisingFoot ? 24 : th.stomped ? 36 : pose(gait, cycle);
   const sway = Math.sin(cycle * tau),
     turn = (th.tx - th.x) / 1.8;
   const limp = th.type === 'walker' ? 0.028 : th.type === 'babka' ? 0.04 : 0.014;
@@ -478,12 +460,13 @@ function drawEnemy(th, t, h, width, shot, location) {
     }
     return;
   }
-  if (gait === gaits.snowWalker) {
-    // Both rows lead with the same boot. Mirror the second half of the stride.
-    if (index >= 4) ctx.scale(-1, 1);
-    width = h * .5;
+  if (gait === gaits.snowWalker) width = h * .5;
+  const drawW = gait === gaits.forestWalker ? h * .5 : width;
+  if (th.type === 'bear' && th.windup === 0) {
+    ctx.drawImage(art.bearLeap, -drawW / 2, -h, drawW, h);
+  } else {
+    drawPose(gait, index, h, drawW);
   }
-  drawPose(gait, index, h, gait === gaits.forestWalker ? h * .5 : width);
   if (th.type === 'frost' && !th.thrown) {
     const lift = shot?.owner === th ? shot.age / shot.aim : 0;
     for (const side of [-1, 1]) {
@@ -494,7 +477,8 @@ function drawEnemy(th, t, h, width, shot, location) {
   if (th.hitT > 0) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha *= 0.75;
-    drawPose(gait, index, h, width);
+    if (th.type === 'bear' && th.windup === 0) ctx.drawImage(art.bearLeap, -drawW / 2, -h, drawW, h);
+    else drawPose(gait, index, h, drawW);
   }
 }
 
@@ -1416,11 +1400,12 @@ function scream(t, w, h, killer, location) {
   ctx.fillStyle = '#200306';
   ctx.fillRect(0, 0, w, h);
   const shake = Math.sin(t * 90) * 9;
-  if (woodland[killer]) {
+  if (woodland.has(killer)) {
+    const img = art[killer], cw = img.width / 8, ch = img.height / 6;
     const size = w*(1.55+cl(t/.25)*.87);
     ctx.save();
     ctx.translate(w/2+shake,h*.08);
-    ctx.drawImage(art[woodland[killer][0]],2,woodland[killer][1],252,300,-size/2,0,size,size*1.2);
+    ctx.drawImage(img,1,1,cw-2,ch*.6,-size/2,0,size,size*1.2);
     ctx.restore();
     return;
   }
@@ -1455,7 +1440,7 @@ function scream(t, w, h, killer, location) {
     if (jump < 1) {
       const size = w * (.84 + 2.2 * jump * jump);
       ctx.translate(0, size * .42);
-      drawPose(gaits.bear, 3, size, size);
+      ctx.drawImage(art.bearLeap, -size / 2, -size, size, size);
     } else {
       const size = Math.max(w, h / 1.5) * (1.14 + .26 * kick + .8 * impact);
       ctx.drawImage(art.bearFace, -size / 2, -size * (.64 + .32 * impact), size, size * 1.5);
@@ -1470,8 +1455,9 @@ function scream(t, w, h, killer, location) {
     return;
   }
   if (killer === 'janitor') {
+    const img = art.janitor, cw = img.width / 8, chh = img.height / 6;
     const size = w * (3.4 + 2.8 * cl(t/.24));
-    ctx.drawImage(art.janitor, 0, 0, 512, 512, (w-size)/2+shake, h*.39-size*.18, size, size);
+    ctx.drawImage(img, 1, 1, cw - 2, chh - 2, (w-size)/2+shake, h*.39-size*.18, size, size);
     return;
   }
   if (killer === 'cop') {

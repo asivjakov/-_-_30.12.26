@@ -893,7 +893,7 @@ function forestRoute() {
 // First level, first encounter distance, repeat distance, speed, initial HP.
 const forestEnemies = {
   yaga: [2,65,195,4,9],
-  cannibal: [3,130,255,.65,21],
+  cannibal: [3,130,255,.65,10],
   wolf: [6,90,180,4,10],
   leshy: [12,185,305,3,12],
   hunter: [18,235,240,3,11],

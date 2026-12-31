@@ -1012,7 +1012,8 @@ test('Forest schedules all five debuts, scales HP and preserves five looping sce
   assert.ok(run(`routes.forest.levels.every((lv,i)=>{
     const g=new Game(lv);g.dist=lv.length;g.spawn();
     const seen=g.things.filter(t=>!t.coin);
-    return lv.scene===i%5 && lv.index===i &&
+    return seen.filter(t=>t.type==='cannibal').every(t=>t.hp===10+Math.floor((i-2)/5)) &&
+      lv.scene===i%5 && lv.index===i &&
       (!i || lv.length>routes.forest.levels[i-1].length && lv.speed>routes.forest.levels[i-1].speed) &&
       !seen.some(t=>['babka','fat','cop','courier','drunk'].includes(t.type)) &&
       Object.entries({yaga:2,cannibal:3,wolf:6,leshy:12,hunter:18}).every(([id,n])=>
@@ -1024,7 +1025,7 @@ test('Wolf transforms once and a slain cannibal releases five enemies in its two
   run(`const g=new Game(routes.forest.levels[5]);g.next=Infinity;
     const w=g.zombie(18,1,'wolf',4,10);g.things=[w];g.shoot();g.cd=0;g.shoot()`);
   assert.ok(run("w.type==='werewolf' && w.v===20 && w.hp===8"));
-  assert.ok(run(`const b=g.zombie(19,1,'cannibal',1,21);g.things=[b];g.kill(b);g.kill(b);
+  assert.ok(run(`const b=g.zombie(19,1,'cannibal',1,10);g.things=[b];g.kill(b);g.kill(b);
     g.things.length===6 && g.things.slice(1).every(t=>t.type==='vagrant' && t.lane>=1)`));
 });
 test('Passing Leshy protects new arrivals from gunfire, hunter and volley for five seconds',()=>{

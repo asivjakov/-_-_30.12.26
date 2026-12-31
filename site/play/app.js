@@ -17,6 +17,7 @@ function sound(name) {
 // Unlock on the start gesture. Keep decoded clips ready for the first frame of the scare.
 let scareContext;
 const scareClips = new Map();
+const scareUrl = id => 'art/scares/' + id + '.wav?v=2';
 function prepareScares(area) {
   if (!SV.sound) return;
   const AudioAPI = window.AudioContext || window.webkitAudioContext;
@@ -33,7 +34,7 @@ function prepareScares(area) {
   for (const id of [scareName('walker', area), ...clips]) {
     if (scareClips.has(id)) continue;
     scareClips.set(id, null);
-    fetch('art/scares/' + id + '.wav')
+    fetch(scareUrl(id))
       .then(r => r.arrayBuffer())
       .then(bytes => scareContext.decodeAudioData(bytes))
       .then(buffer => scareClips.set(id, buffer))
@@ -45,7 +46,7 @@ function playScare(id) {
   const clip = scareClips.get(id);
   if (!clip || scareContext.state !== 'running') {
     const key = 'scare-' + id;
-    sounds[key] ??= new Audio('art/scares/' + id + '.wav');
+    sounds[key] ??= new Audio(scareUrl(id));
     sound(key);
     return;
   }

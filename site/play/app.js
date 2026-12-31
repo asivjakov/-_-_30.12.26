@@ -5,7 +5,7 @@ let scr = 'menu',
   ended = false,
   ready = false;
 const sounds = {};
-for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar', 'kick']) sounds[name] = new Audio('art/' + name + '.wav');
+for (const name of ['shot', 'wind', 'coin', 'hit', 'whistle', 'roar', 'kick', 'stomp']) sounds[name] = new Audio('art/' + name + '.wav');
 sounds.wind.loop = true;
 sounds.wind.volume = 0.52;
 function sound(name) {
@@ -595,6 +595,7 @@ function loop(n) {
     renderPowers();
     if (game.state === 'run' && before < game.whistleAt && game.t >= game.whistleAt) sound('whistle');
     if (game.state === 'run' && game.roarAt > before) sound('roar');
+    if (game.state === 'run' && game.stomp?.at > before) sound('stomp');
     if (game.kick?.at > before) {
       fireOn(false);
       sound('kick');

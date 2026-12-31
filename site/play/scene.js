@@ -21,7 +21,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = 'art/' + name + '.webp?v=' + (name === 'skier' || name === 'skierFace' ? 98 : name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
@@ -233,6 +233,7 @@ const gaits = {
   frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
   drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
+  bigfoot: { sheet: 'bigfoot', columns: 2, order: [0,1,2,3] },
   fat: { sheet: 'heavy', columns: 8, order: frames64 },
   hero: { sheet: 'hero', columns: 8, order: frames64 },
   forestWalker: { sheet: 'forestWalker', columns: 4, feet: [.98,.98,.98,.97,.99,.99,.99,.99], order: [0,1,2,3,4,5,6,7] },
@@ -272,7 +273,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     Math.floor(index / columns) * row + 1,
     w - 2,
     row - 2,
-    -width * (gait === gaits.janitor || gait === gaits.snowWalker || gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
+    -width * (gait === gaits.bigfoot || gait === gaits.janitor || gait === gaits.snowWalker || gait === gaits.skier || gait === gaits.maiden || gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
     -h * (gait.feet?.[index] ?? 1),
     width,
     h,
@@ -282,6 +283,7 @@ function enemyCycle(th, time) {
   // Cadence follows the actual speed roll but stays readable at its extremes.
   let hz;
   switch (th.type) {
+    case 'bigfoot':
     case 'fat':
       hz = cl(0.42 + th.v * 0.4, 0.5, 0.75);
       break;
@@ -386,7 +388,7 @@ function drawEnemy(th, t, h, width, shot, location) {
   const gait = enemyGait(th.type, location),
     death = cl(th.dieT / 0.5);
   const cycle = enemyCycle(th, t - Math.max(0, th.dieT));
-  const index = th.type === 'bear'
+  const index = th.raisingFoot ? 2 : th.stomped ? 3 : th.type === 'bear'
     ? (th.windup === 0 ? 3 : [0, 1, 0, 2][pose(gait, cycle)])
     : pose(gait, cycle);
   const sway = Math.sin(cycle * tau),
@@ -959,10 +961,31 @@ function drawDisarm(g, unit, xAt, py) {
   ctx.restore();
 }
 
+function drawStomp(x, y, d, u) {
+  const radius = W * (.18*d + .72*u);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = (1-u)**2;
+  ctx.strokeStyle = '#cff4ff';
+  ctx.lineWidth = 2 + 5*u;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius, radius*.21, 0, 0, tau);
+  ctx.stroke();
+  for (let i=0; i<56; i++) {
+    const a = i * 2.4, r = radius * (.5 + (i%9)*.08);
+    const lift = W * u * (1-u) * (.22 + (i%7)*.09);
+    const size = W * (.004 + (i%5)*.003);
+    disc(Math.cos(a)*r, Math.sin(a)*r*.21 - lift, size, size*.78, '#e8faffdc');
+  }
+  ctx.restore();
+}
 function world(g) {
+  const stomp = g.stomp ? cl((g.t - g.stomp.at) / .42) : 1;
+  const shake = stomp < 1 && !reducedMotion.matches
+    ? .011 * Math.sin(stomp * 23) * (1-stomp)**2 : 0;
   const cycle = (g.t - g.endT) * cl(1.36 + g.lv.speed * 0.04, 1.7, 2.25),
     stride = cycle * tau,
-    bob = Math.cos(stride * 2) * 0.0026,
+    bob = Math.cos(stride * 2) * 0.0026 + shake,
     lane = g.px / 1.8;
   ctx.clearRect(0, 0, W, H);
   const location = g.lv.area || 'alley';
@@ -1046,6 +1069,10 @@ function world(g) {
       drawEnemy(th, g.t + g.extraStride, h, th.type === 'bear' ? h : th.fat ? W * 0.62 * d : (h * 2) / 3, g.delivery, location);
     }
     ctx.restore();
+  }
+  if (stomp < 1) {
+    const d = depth(g.stomp.wz - g.dist);
+    drawStomp(xAt(g.stomp.x, d), yAt(d), d, stomp);
   }
   const shot = g.delivery;
   if (shot) {
@@ -1375,7 +1402,7 @@ function scream(t, w, h, killer, location) {
     ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
     return;
   }
-  if (killer === 'courier' || killer === 'drunk' || killer === 'frost' || killer === 'pyro' || killer === 'skier' || killer === 'maiden') {
+  if (killer === 'bigfoot' || killer === 'courier' || killer === 'drunk' || killer === 'frost' || killer === 'pyro' || killer === 'skier' || killer === 'maiden') {
     const portrait = art[killer + 'Face'];
     const width = Math.max(w + 18, h / 1.5) * (1 + t * .6);
     ctx.drawImage(portrait, (w - width) / 2 + shake, (h - width * 1.5) * .22, width, width * 1.5);

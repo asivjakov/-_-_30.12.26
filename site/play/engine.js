@@ -247,6 +247,7 @@ class Game {
       frostAt: 95,
       bearAt: 150,
       roarAt: -1,
+      stomp: null,
       drunkUntil: 0,
       drunkAt: 235,
       nextThrower: 0,
@@ -469,6 +470,18 @@ class Game {
       const closingSpeed = lv.speed + th.v * (this.boostLeft > 0 ? 2 : 1);
       const z = th.wz - this.dist;
       // Screen attacks fly independently of lane-targeted projectiles.
+      if (th.type === 'bigfoot' && !th.stomped && activeDt > 0 && z > PZ) {
+        const approach = (z - PZ) / closingSpeed;
+        th.raisingFoot = approach < .78;
+        if (approach <= .46) {
+          th.raisingFoot = false;
+          th.stomped = true;
+          if (this.t >= this.until.shield) {
+            this.stomp = {at: this.t, x: th.x, wz: th.wz};
+            vib(45);
+          }
+        }
+      }
       if (th.type === 'janitor' && activeDt > 0) this.advanceJanitor(th, z - PZ);
       if (th.snowball && activeDt > 0 && z > PZ && z - PZ <= closingSpeed * 1.65) {
         th.snowball = false;
@@ -650,7 +663,7 @@ class Game {
       if (levelNumber >= heavyStart && R() < 0.06 + lv.index * 0.012) {
         // Толстый: медленный, живучий, перекрывает два ряда, третий всегда свободен
         const l = R() < 0.5 ? 0 : 1,
-          fat = this.zombie(z, l, 'fat', 0.3 + R() * 0.5, 6 + Math.min(12, Math.floor(lv.index / 2)));
+          fat = this.zombie(z, l, lv.area === 'snow' ? 'bigfoot' : 'fat', 0.3 + R() * 0.5, 6 + Math.min(12, Math.floor(lv.index / 2)));
         fat.fat = true;
         fat.x = fat.tx = (laneX(l) + laneX(l + 1)) / 2;
         this.things.push(fat);

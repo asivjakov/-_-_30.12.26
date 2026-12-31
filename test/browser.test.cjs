@@ -430,7 +430,7 @@ test('Campaign introduces runners at 2, grannies at 3 and heavies at 5', () => {
       return game.things[0].type;
     }`);
   assert.equal(run("LV.slice(0,5).map(firstEnemy).join(',')"), 'walker,runner,babka,babka,fat');
-  assert.equal(run("routes.snow.levels.slice(0,3).map(firstEnemy).join(',')"), 'walker,sled,fat');
+  assert.equal(run("routes.snow.levels.slice(0,3).map(firstEnemy).join(',')"), 'walker,sled,bigfoot');
   assert.equal(run("firstEnemy(routes.sand.levels[0])"), 'walker');
   assert.equal(run("firstEnemy(routes.forest.levels[0])"), 'runner');
 });
@@ -589,7 +589,7 @@ test('Jump scares distinguish courier contact from a lethal backpack throw', () 
   for (const file of ['engine.js','scene.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../site/play', file), 'utf8'), scope);
   const portraits = {walker:'zombie', runner:'sprinter', babka:'babka', cop:'signal', janitor:'janitor',
-    fat:'heavy', maiden:'maidenFace', skier:'skierFace', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
+    fat:'heavy', bigfoot:'bigfootFace', maiden:'maidenFace', skier:'skierFace', pyro:'pyroFace', sled:'sled', courier:'courierFace', pack:'pack', drunk:'drunkFace', frost:'frostFace'};
   for (const name of [...Object.values(portraits), 'snowWalker', 'snowFace', 'snowMenu', 'forestWalker', 'forestFace', 'forestMenu']) {
     assert.ok(fs.existsSync(path.join(__dirname, '../site/play/art', name + '.webp')));
     vm.runInContext(`art.${name} = {name:'${name}', width:640, height:960}`, scope);
@@ -889,4 +889,27 @@ test('Passing a janitor launches one snowman, ice lasts five seconds and shield 
   assert.ok(run('j.thrown && g.snowman && !g.rimeUntil'));
   assert.ok(run('g.t+=.56;g.updateSnow();!g.snowman && g.rimeUntil===g.t+5'));
   assert.ok(run('g.rimeUntil=0;g.until.shield=g.t+1;g.snowman={start:g.t-.6};g.updateSnow();!g.rimeUntil'));
+});
+
+test('Bigfoot keeps winter heavy stats and collision width, leaving one safe lane', () => {
+  const {run} = model();
+  run(`Math.random=()=>.01;
+    function onEnd() {}
+    function heavyRun(lane) {
+      const g=new Game(routes.snow.levels[2]); g.spawn(); g.next=Infinity;
+      const b=g.things[0]; g.things=[b]; b.wz=PZ+.1;
+      g.lane=lane;g.px=laneX(lane);g.update(.01);return g;
+    }`);
+  assert.ok(run('const b=heavyRun(2).things[0]; b.fat && b.hp===7 && b.v===.305*1.02 && b.x===-.9'));
+  assert.equal(run('[0,1,2].map(l=>heavyRun(l).state).join()'),'dead,dead,run');
+});
+test('Bigfoot stomps only once, respecting shield and freeze', () => {
+  const {run} = model();
+  run(`function setup(power) {
+    const g=new Game(routes.snow.levels[2]); g.next=Infinity;
+    g.things=[g.zombie(PZ+5,0,'bigfoot',.5,7)];
+    if(power)g.until[power]=1;g.update(.01);return g;
+  }`);
+  assert.ok(run('const g=setup();const first=g.stomp;g.update(.05);first && g.stomp===first && g.lane===1'));
+  assert.ok(run("!setup('shield').stomp && !setup('slow').stomp"));
 });

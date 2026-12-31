@@ -116,7 +116,7 @@ menu.addEventListener('pointerup', e => {
   const dx = e.clientX - menuSwipe.x, dy = e.clientY - menuSwipe.y;
   menuSwipe = null;
   if (scr !== 'menu' || Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-  const next = routeOrder[routeOrder.indexOf(area) + Math.sign(dx)];
+  const next = routeOrder[routeOrder.indexOf(area) - Math.sign(dx)];
   if (!next) return;
   area = next;
   renderMenu();

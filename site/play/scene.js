@@ -21,9 +21,9 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'ice', 'winterProps', 'forestProps', 'soil', 'roadside', 'pyroFace', 'sled', 'bearFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = 'art/' + name + '.webp?v=' + (name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = 'art/' + name + '.webp?v=' + (name === 'pyro' ? 96 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : name === 'sand' ? 81 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -226,7 +226,7 @@ function line(x, y, u, v, c, width) {
 const frames64 = Array.from({ length: 64 }, (_, i) => i);
 const gaits = {
   bear: { sheet: 'bear', columns: 2, order: [0,1,2,3] },
-  pyro: { sheet: 'pyro', columns: 4, order: [0,1,2,3,4,5,6,7] },
+  pyro: { sheet: 'pyro', columns: 4, feet: [.935,.95,.965,.955,.965,.955,.95,.965], order: [0,1,2,3,4,5,6,7] },
   frost: { sheet: 'frost', columns: 4, order: [0,1,2,3,4,5,6,7] },
   drunk: { sheet: 'drunk', columns: 4, order: [0,1,2,3,4,5,6,7] },
   cop: { sheet: 'cop', columns: 4, order: [0,1,2,3,4,5,6,7] },
@@ -253,7 +253,7 @@ function drawPose(gait, index, h, width = (h * 2) / 3) {
     w - 2,
     row - 2,
     -width * (gait === gaits.bear || gait === gaits.pyro || gait === gaits.fat || gait === gaits.cop || gait === gaits.frost ? 0.5 : 0.548),
-    -h,
+    -h * (gait.feet?.[index] ?? 1),
     width,
     h,
   );
@@ -1195,12 +1195,6 @@ function scream(t, w, h, killer) {
     ctx.restore();
     return;
   }
-  if (killer === 'pyro') {
-    const width = w * (1.85 + t * 2);
-    ctx.drawImage(art.pyro, 1, 1, art.pyro.width/4-2, art.pyro.height/2-2,
-      (w-width)/2+shake, 0, width, width*4/3);
-    return;
-  }
   if (killer === 'bear') {
     // Spring forward from below, then recoil on impact and snap at the lens.
     const jump = cl(t / .16);
@@ -1236,8 +1230,8 @@ function scream(t, w, h, killer) {
     ctx.drawImage(art.pack, (w - size) / 2 + shake, (h - size) / 2, size, size);
     return;
   }
-  if (killer === 'courier' || killer === 'drunk' || killer === 'frost') {
-    const portrait = killer === 'frost' ? art.frostFace : killer === 'drunk' ? art.drunkFace : art.courierFace;
+  if (killer === 'courier' || killer === 'drunk' || killer === 'frost' || killer === 'pyro') {
+    const portrait = art[killer + 'Face'];
     const width = Math.max(w + 18, h / 1.5) * (1 + t * .6);
     ctx.drawImage(portrait, (w - width) / 2 + shake, (h - width * 1.5) * .22, width, width * 1.5);
     return;

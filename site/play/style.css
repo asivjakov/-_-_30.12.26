@@ -386,6 +386,7 @@ body:before {
   text-align: center;
 }
 #menu {
+  touch-action: pan-y;
   background: linear-gradient(#0009, transparent 37%, transparent 55%, #05090b 82%);
   overflow: hidden;
 }

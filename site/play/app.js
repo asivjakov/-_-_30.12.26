@@ -100,6 +100,30 @@ function show(s) {
   }
 }
 let area = 'alley';
+const menu = $('menu');
+const routeOrder = Object.keys(routes);
+let menuSwipe = null;
+menu.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+  menu.setPointerCapture(e.pointerId);
+  menuSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+menu.addEventListener('lostpointercapture', e => {
+  if (menuSwipe?.id === e.pointerId) menuSwipe = null;
+});
+menu.addEventListener('pointerup', e => {
+  if (menuSwipe?.id !== e.pointerId) return;
+  const dx = e.clientX - menuSwipe.x, dy = e.clientY - menuSwipe.y;
+  menuSwipe = null;
+  if (scr !== 'menu' || Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+  const next = routeOrder[routeOrder.indexOf(area) + Math.sign(dx)];
+  if (!next) return;
+  area = next;
+  renderMenu();
+  if (!reducedMotion.matches) {
+    (area === 'snow' ? $('lunge') : $('monster')).animate([{opacity: .3, translate: (-Math.sign(dx)*30)+'px 0'}, {opacity: 1, translate: '0 0'}], {duration: 210, easing: 'ease-out'});
+  }
+});
 $('routes').onclick = (event) => {
   const button = event.target.closest('button[data-area]');
   if (!button || areaLock(button.dataset.area)) return;
@@ -126,11 +150,13 @@ function renderMenu() {
   $('stash').classList.toggle('new', SV.chests.length > 0 || day() > SV.claim);
   $('waves').setAttribute('d', SV.sound ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m-6 0 6-6');
   $('sound').setAttribute('aria-pressed', String(SV.sound));
-  $('run').disabled = !ready;
-  if (ready) $('run').textContent = '▶  БЕЖАТЬ';
+  const gate = areaLock(area);
+  $('run').disabled = !ready || !!gate;
+  $('run').textContent = gate ? '🔒 ' + routes[gate.from].title + ' · ' + gate.done + '/' + gate.need
+    : ready ? '▶  БЕЖАТЬ' : 'ЗАГРУЗКА…';
   $('lv').innerHTML = levels.map((l, i) => {
     const done = best[i] != null;
-    return `<button data-i="${i}" ${ready && i < unlocked ? '' : 'disabled'} class="${done ? 'done' : ''}"><b>${String(i + 1).padStart(2, '0')}</b>${l.name}${done ? `<small>★ ${best[i]}</small>` : ''}</button>`;
+    return `<button data-i="${i}" ${ready && !gate && i < unlocked ? '' : 'disabled'} class="${done ? 'done' : ''}"><b>${String(i + 1).padStart(2, '0')}</b>${l.name}${done ? `<small>★ ${best[i]}</small>` : ''}</button>`;
   }).join('');
 }
 $('run').onclick = () => start(Math.min(progress(area).unlocked, routes[area].levels.length) - 1);
@@ -374,6 +400,7 @@ function renderMagbox(g) {
   magShown = n;
 }
 function start(i) {
+  if (areaLock(area)) return;
   prepareScares(area);
   const w = wById(SV.weapon);
   $('rime').hidden = true;

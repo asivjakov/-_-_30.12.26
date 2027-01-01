@@ -17,14 +17,14 @@ addEventListener('resize', resize);
 // Номер обстановки: на Зимнике повторяется по кругу, на других маршрутах совпадает с уровнем
 const sceneOf = (g) => g.lv.scene ?? g.lv.index;
 const winterSkies = ['frostworks', 'town', 'plant', 'radar', 'relay', 'redStar'];
-const smooth48 = new Set(['janitor','bear','bearLeap','bigfoot','drunk','cop','frost','pyro','skier','maiden','snowWalker','forestWalker','yaga','hunter','wolf','werewolf','cannibal','leshy']);
+const smooth48 = new Set(['janitor','bear','bearLeap','bigfoot','drunk','cop','frost','pyro','skier','maiden','snowWalker','forestWalker','yaga','hunter','wolf','werewolf','cannibal','leshy','wardWalker','addict','cleaner','warden','xray','stretcher','gurney','defib']);
 async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, 'wardCast', 'wardProps', 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, ...Object.keys(wardTypes), 'wardProps', 'ragSplat', 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
-      img.src = routes[name]?.image || 'art/' + name + '.webp?v=' + (smooth48.has(name) ? 109 : name === 'skierFace' ? 98 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
+      img.src = routes[name]?.image || 'art/' + name + '.webp?v=' + (wardTypes[name] || name === 'ragSplat' ? 115 : smooth48.has(name) ? 109 : name === 'skierFace' ? 98 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();
       // Распакованная картинка: без паузы при первом появлении на экране
       art[name] = window.createImageBitmap ? await createImageBitmap(img).catch(() => img) : img;
@@ -429,7 +429,7 @@ function enemyGait(type, location) {
   return type === 'courier' ? gaits.runner : gaits[type];
 }
 function drawEnemy(th, t, h, width, shot, location) {
-  if (wardTypes[th.type]) return wardSprite(th, t, h, shot);
+  if (wardTypes[th.type]) return wardSprite(th, t, h, shot, width);
   if (th.type === 'skier') return drawSkier(th, t, h);
   if (th.type === 'sled') return drawSled(th, t, h * .74);
   if (woodland.has(th.type)) {
@@ -1117,11 +1117,12 @@ function world(g) {
       line(xAt(x, d), yAt(d), xAt(x, e), yAt(e), '#fff6', d * 2);
     }
   }
+  if (location === 'ward') wardFallenStretchers(g, depth, xAt, yAt, unit);
   drawOrder.length = 0;
   for (const trap of g.crackers) if (trap.wz - g.dist < 76) drawOrder.push(trap);
   for (const th of g.things) {
     const z = th.wz - g.dist;
-    if (!th.taken && z >= 0.4 && z < 76 && !(th.dieT >= 0.5)) drawOrder.push(th);
+    if (!th.taken && z >= 0.4 && z < 76 && (th.rolling || !(th.dieT >= 0.5))) drawOrder.push(th);
   }
   for (const th of drawOrder.sort(farFirst)) {
     const z = th.wz - g.dist;
@@ -1201,7 +1202,11 @@ function world(g) {
     const d = depth(g.stomp.wz - g.dist);
     drawStomp(xAt(g.stomp.x, d), yAt(d), d, stomp);
   }
-  if (location === 'ward') wardDoor(g,depth,xAt,yAt,unit);
+  if (location === 'ward') {
+    wardGates(g, depth, xAt, yAt, unit);
+    wardReviveArcs(g, depth, xAt, yAt, unit);
+    wardDoor(g, depth, xAt, yAt, unit);
+  }
   const shot = g.delivery;
   if (shot) {
     const gifts = shot.owner.type === 'frost';
@@ -1253,11 +1258,19 @@ function world(g) {
     const x = (xAt(ball.from, d) - unit*d*.17) * (1-u) + ball.x*W*u;
     const y = (yAt(d) - unit*d*.73) * (1-u) + ball.y*H*u - H*.13*Math.sin(Math.PI*u);
     const r = unit * (.1*d + .29*u**4);
-    disc(x, y, r, r, '#bdd6eb');
-    disc(x-r*.1, y-r*.12, r*.86, r*.85, '#f4fbff');
-    ctx.drawImage(art.splat, x-r*1.35, y-r*1.35, r*2.7, r*2.7);
+    if (ball.kind === 'rag') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(u * tau * 1.4);
+      drawRag(r * 2.4, r * 2.7);
+      for (let i = 0; i < 6; i++) disc(Math.sin(i * 4 + u * 8) * r * 1.1, Math.cos(i * 3) * r * 1.1, r * .14, r * .22, '#ccb034cc');
+      ctx.restore();
+    } else {
+      disc(x, y, r, r, '#bdd6eb');
+      disc(x-r*.1, y-r*.12, r*.86, r*.85, '#f4fbff');
+      ctx.drawImage(art.splat, x-r*1.35, y-r*1.35, r*2.7, r*2.7);
+    }
   }
-  if (g.mop) wardMop(g,unit,xAt,py);
   if (g.kick) drawDisarm(g, unit, xAt, py);
   if (shot?.launched) {
     const u = cl((shot.age - shot.aim) / shot.flight);
@@ -1331,7 +1344,7 @@ function world(g) {
     ctx.fill();
   }
   if (location==='forest' && g.state==='run') forestEffects(g,depth,xAt,yAt,unit);
-  if (location === 'ward' && g.state === 'run') wardEffects(g);
+  if (location === 'ward' && g.state === 'run') wardEffects(g, depth, xAt, yAt, unit);
   else if (g.state === 'run' && g.t < g.laneLockUntil) {
     const left = g.laneLockUntil - g.t;
     ctx.save();

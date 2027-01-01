@@ -1539,6 +1539,10 @@ hr {
   filter: drop-shadow(0 5px 5px #071e3480);
   animation: snowHit .19s ease-out;
 }
+.snow-mark.rag-mark {
+  background: url(art/ragSplat.webp?v=115) center/contain no-repeat;
+  filter: drop-shadow(0 6px 6px #2a2104aa);
+}
 .snow-mark > div {
   position: absolute;
   inset: 12%;
@@ -1660,7 +1664,7 @@ hr {
   pointer-events:none;
 }
 [data-theme="ward"] #monster {
-  top:0; left:0; width:300%; max-width:none;
+  top:0; left:0; width:800%; max-width:none;
   transform:none; animation:none; mask-image:none;
   filter:drop-shadow(-4px 0 8px #ae240999);
 }

@@ -1129,34 +1129,38 @@ test('Ward has a separate roster with guaranteed first encounters',()=>{
     const g=new Game(lv); g.dist=lv.length; g.spawn();
     return [lv.index, [...new Set(g.things.filter(z=>!z.coin).map(z=>z.type))],!!g.hand];
   })`)) {
-    const roster={patient:1,addict:2,nurse:4,cleaner:6,doctor:9,surgeon:12};
+    const roster={wardWalker:1,addict:1,cleaner:1,warden:3,xray:10,stretcher:14,gurney:16,defib:24};
     assert.deepEqual([...types].sort(),Object.keys(roster).filter(t=>index+1>=roster[t]).sort());
     assert.equal(hand,index>=2);
   }
 });
-test('Ward throws land only on target, respect shield and expire',()=>{
-  for (const [type,key,seconds] of [['cleaner','ragUntil',3],['addict','tripUntil',5]]) {
-    for(const action of ['hit','shield','dodge','interrupt']){
-      const {run}=model();
-      run(`const g=new Game(routes.ward.levels[6]);g.next=Infinity;
-        const z=g.zombie(PZ+17,0,'${type}',3,4);g.things=[z];g.update(.02);`);
-      assert.ok(run('g.delivery'));
-      if(action==='interrupt') run('g.kill(z)');
-      if(action==='dodge') run('g.move(1)');
-      if(action==='shield') run('g.until.shield=5');
-      run('for(let i=0;i<51;i++)g.update(.02)');
-      assert.equal(run(`g.${key}>g.t`),action==='hit');
-      if(action==='hit')assert.ok(Math.abs(run(`g.${key}-g.t`)-seconds)<.04);
-    }
+test('Addict syringe applies drunk effect, respects shield and dodge',()=>{
+  for(const action of ['hit','shield','dodge','interrupt']){
+    const {run}=model();
+    run(`const g=new Game(routes.ward.levels[0]);g.next=Infinity;
+      const z=g.zombie(PZ+17,1,'addict',4,4);g.things=[z];g.update(.02);`);
+    assert.ok(run('g.delivery'));
+    if(action==='interrupt') run('g.kill(z)');
+    if(action==='dodge') run('g.move(1)');
+    if(action==='shield') run('g.until.shield=5');
+    run('for(let i=0;i<51;i++)g.update(.02)');
+    assert.equal(run('g.drunkUntil>g.t'),action==='hit');
+    if(action==='hit')assert.ok(Math.abs(run('g.drunkUntil-g.t')-5)<.04);
   }
 });
-test('Mop knocks a weapon out temporarily, preserves ammunition and respects shield',()=>{
+test('Cleaner throws wipeable rag splats like winter snowballs and respects shield',()=>{
   for(const shield of [0,5]){
     const {run}=model();
-    run(`const g=new Game(routes.ward.levels[5]);g.next=Infinity;g.until.shield=${shield};
-    const z=g.zombie(PZ+.3,0,'cleaner',3,4);z.thrown=true;g.things=[z];g.update(.04);`);
-    assert.equal(run('g.disarmed'),!shield);
-    assert.ok(run('const before=g.ammo; if(g.disarmed)g.shoot();g.update(3.1);!g.disarmed && g.ammo===before'));
+    run(`const g=new Game(routes.ward.levels[0]);g.next=Infinity;g.until.shield=${shield};
+      const z=g.zombie(PZ+18,1,'cleaner',3,5);g.things=[z];g.update(.02);`);
+    assert.equal(run('g.snowballs.length'),1);
+    assert.equal(run('g.snowballs[0].kind'),'rag');
+    run('for(let i=0;i<35;i++)g.update(.02)');
+    assert.equal(run('g.splats.length'),shield?0:1);
+    if(!shield){
+      assert.equal(run('g.splats[0].kind'),'rag');
+      assert.equal(run('g.wipeSnow(g.splats[0]);g.splats.length'),0);
+    }
   }
 });
 test('Ward hands catch only the matching side and release after 700 ms',()=>{
@@ -1168,13 +1172,33 @@ test('Ward hands catch only the matching side and release after 700 ms',()=>{
     assert.ok(run('g.update(.71);g.move(-1);g.lane<=1'));
   }
 });
-test('Doctor heals living neighbours, nurse changes lanes and surgeon charges',()=>{
+test('Warden slams lane gate, xray triggers 2s blackout, stretcher spawns third zombie, gurney rolls after death and defib revives',()=>{
   const {run}=model();
-  run(`const g=new Game(routes.ward.levels[11]);g.next=Infinity;g.hand=null;
-    const doc=g.zombie(36,0,'doctor',3,6), q=g.zombie(36,2,'patient',3,2);
-    q.maxHP=3;g.things=[doc,q];g.update(.02)`);
-  assert.equal(run('q.hp'),3);
-  assert.ok(run(`const n=g.zombie(21,0,'nurse',7,4);g.things=[n];g.update(.02);n.lane===1`));
-  assert.ok(run(`const s=g.zombie(27,0,'surgeon',4,9);g.things=[s];g.update(.02);s.windup`));
-  assert.ok(run('g.update(.5);s.charging && s.v>4'));
+  // Warden slams gate on player lane
+  run(`const g=new Game(routes.ward.levels[2]);g.next=Infinity;g.hand=null;
+    const w=g.zombie(PZ+20,0,'warden',3.2,5);g.things=[w];g.update(.02)`);
+  assert.equal(run('g.gates.length'),1);
+  assert.ok(run('g.wardenShoutUntil>g.t'));
+  // X-ray flashes for 2s
+  run(`const gx=new Game(routes.ward.levels[9]);gx.next=Infinity;gx.hand=null;
+    const xr=gx.zombie(PZ+22,0,'xray',3,6);gx.things=[xr];gx.update(.02)`);
+  assert.ok(run('gx.xrayUntil>gx.t && Math.abs(gx.xrayUntil-gx.t-2)<.05'));
+  // Stretcher occupies 2 lanes and spawns wardWalker on death
+  run(`const gs=new Game(routes.ward.levels[13]);gs.next=Infinity;gs.hand=null;
+    const st=gs.zombie(PZ+20,0,'stretcher',2.2,10);st.fat=true;st.x=st.tx=-.9;gs.things=[st];gs.kill(st)`);
+  assert.equal(run('gs.fallenStretchers.length'),1);
+  assert.ok(run("gs.things.some(z=>z.type==='wardWalker' && z.dieT<0)"));
+  // Gurney keeps rolling after death and kills player if not dodged
+  run(`const gg=new Game(routes.ward.levels[15]);gg.next=Infinity;gg.hand=null;
+    const gu=gg.zombie(PZ+4,1,'gurney',7.5,5);gg.things=[gu];gg.kill(gu)`);
+  assert.ok(run('gu.rolling'));
+  run('for(let i=0;i<25;i++)gg.update(.02)');
+  assert.equal(run('gg.state'),'dead');
+  assert.equal(run('gg.killer'),'gurney');
+  // Defib revives killed hospital zombie
+  run(`const gd=new Game(routes.ward.levels[23]);gd.next=Infinity;gd.hand=null;
+    const df=gd.zombie(PZ+30,0,'defib',3,7), dead=gd.zombie(PZ+24,2,'wardWalker',3,3);
+    dead.maxHP=3;gd.things=[df,dead];gd.kill(dead);gd.update(.02)`);
+  assert.equal(run('dead.dieT'),-1);
+  assert.ok(run('dead.revived && gd.reviveArcs.length===1'));
 });

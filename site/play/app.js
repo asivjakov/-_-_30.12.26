@@ -139,7 +139,7 @@ $('routes').onclick = (event) => {
 };
 function renderMenu() {
   document.body.dataset.theme = area;
-  const portrait = area === 'ward' ? 'art/wardCast.webp?v=64' : area === 'snow' ? 'art/ambush.webp?v=2'
+  const portrait = area === 'ward' ? 'art/wardWalker.webp?v=115' : area === 'snow' ? 'art/ambush.webp?v=2'
     : area === 'forest' ? 'art/forestFace.webp?v=64' : 'art/zombie.webp?v=75';
   if ($('monster').getAttribute('src') !== portrait) $('monster').src = portrait;
   const { levels } = routes[area];
@@ -637,10 +637,10 @@ function renderSnow(g) {
   for (const mark of g.splats) {
     if (snowMarks.has(mark)) continue;
     const node = document.createElement('div');
-    node.className = 'snow-mark';
+    node.className = mark.kind === 'rag' ? 'snow-mark rag-mark' : 'snow-mark';
     node.style.left = mark.x * 100 + '%';
     node.style.top = mark.y * 100 + '%';
-    node.setAttribute('aria-label', 'Смахните снег');
+    node.setAttribute('aria-label', mark.kind === 'rag' ? 'Смахните тряпку' : 'Смахните снег');
     const grip = document.createElement('div');
     node.append(grip);
     let touch;

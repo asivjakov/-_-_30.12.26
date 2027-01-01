@@ -209,12 +209,14 @@ function winterHP(level, first, base, every) {
 }
 const courierTiming = { aim: 0.52, flight: 0.48, approach: 1.32 };
 const wardTypes = {
-  patient: {first:1, hp:3, v:3, sound:'walker'},
-  addict:  {first:2, hp:4, v:4, sound:'drunk', at:65, interval:150},
-  nurse:   {first:4, hp:4, v:7, sound:'maiden', at:105, interval:135},
-  cleaner: {first:6, hp:6, v:3, sound:'babka', at:140, interval:185},
-  doctor:  {first:9, hp:6, v:3, sound:'cop', at:180, interval:165},
-  surgeon: {first:12, hp:9, v:4, sound:'cannibal', at:220, interval:190},
+  wardWalker: {first:1, hp:3, v:3, sound:'walker'},
+  addict:     {first:1, hp:4, v:4, sound:'drunk', at:55, interval:135},
+  cleaner:    {first:1, hp:5, v:3, sound:'babka', at:100, interval:145},
+  warden:     {first:3, hp:5, v:3.2, sound:'babka', at:85, interval:165},
+  xray:       {first:10, hp:6, v:3, sound:'cop', at:115, interval:175},
+  stretcher:  {first:14, hp:10, v:2.2, sound:'cannibal', fat:true, at:145, interval:195},
+  gurney:     {first:16, hp:5, v:7.5, sound:'runner', at:165, interval:160},
+  defib:      {first:24, hp:7, v:3, sound:'cop', at:185, interval:180},
 };
 // Door jambs sit at fixed phases of the same 20 m loop as the wall texture.
 function nextWardDoor(after, length) {
@@ -224,7 +226,6 @@ function nextWardDoor(after, length) {
 }
 const throws = {
   addict: courierTiming,
-  cleaner: courierTiming,
   courier: courierTiming,
   pyro: courierTiming,
   frost: courierTiming,
@@ -269,6 +270,12 @@ class Game {
       state: 'run',
       things: [],
       tripUntil: 0, ragUntil: 0,
+      gates: [],
+      wardenShoutUntil: 0,
+      xrayUntil: 0,
+      xrayFlashAt: -9,
+      fallenStretchers: [],
+      reviveArcs: [],
       hand: lv.area === 'ward' && lv.index >= 2 ? nextWardDoor(60, lv.length) : null,
       encounters: lv.area === 'ward' ? Object.entries(wardTypes)
         .filter(([, e]) => e.at && lv.index+1 >= e.first)
@@ -348,6 +355,20 @@ class Game {
         this.things.push(child);
       }
     }
+    if (enemy.type === 'stretcher') {
+      this.fallenStretchers.push({ x: enemy.x, wz: enemy.wz, at: this.t });
+      const nl = this.lane === enemy.lane || this.lane === enemy.lane + 1
+        ? this.lane
+        : enemy.lane + (Math.random() < 0.5 ? 0 : 1);
+      const risen = this.zombie(Math.max(enemy.wz, this.dist + PZ + 8), nl, 'wardWalker', 4.5, 3 + Math.floor(this.lv.index / 7));
+      risen.maxHP = risen.hp;
+      risen.emerged = this.t;
+      risen.origin = enemy.x;
+      this.things.push(risen);
+    }
+    if (enemy.type === 'gurney') {
+      enemy.rolling = true;
+    }
     enemy.dieT = 0;
     if (!credited) return;
     this.kills++;
@@ -417,7 +438,7 @@ class Game {
       if (this.t < ball.impact) continue;
       this.snowballs.splice(i, 1);
       if (this.t < this.until.shield) continue;
-      this.splats.push({ x: ball.x, y: ball.y, until: this.t + 20 });
+      this.splats.push({ x: ball.x, y: ball.y, until: this.t + 20, kind: ball.kind || 'snow' });
       vib(30);
     }
     while (this.splats.length && this.splats[0].until <= this.t) this.splats.shift();
@@ -443,19 +464,13 @@ class Game {
       this.delivery = null;
       const hit = (shot.targets ?? [shot.target]).find(x => Math.abs(this.px - x) < 0.9);
       if (this.t >= this.until.shield && hit !== undefined) {
-        if (shot.owner.type === 'addict') {
-          this.tripUntil = this.t + 5;
-          vib([35,40,65]);
-        } else if (shot.owner.type === 'cleaner') {
-          this.ragUntil = this.t + 3;
-          vib(50);
+        if (shot.owner.type === 'addict' || shot.owner.type === 'drunk') {
+          this.drunkUntil = this.t + 5;
+          vib([45, 50, 45]);
         } else if (shot.owner.type === 'frost') {
           this.lane = Math.round(hit / 1.8) + 1;
           this.laneLockUntil = this.t + 5;
           vib([60, 50, 60]);
-        } else if (shot.owner.type === 'drunk') {
-          this.drunkUntil = this.t + 5;
-          vib([45, 50, 45]);
         } else this.die(shot.owner.type === 'pyro' ? 'firework' : 'pack');
       }
     }
@@ -498,8 +513,21 @@ class Game {
     this.px += (laneX(this.lane) - this.px) * Math.min(1, dt * 16);
     this.updateDelivery(dt);
     if (this.state !== 'run') return;
-    if (lv.area === 'snow') this.updateSnow();
+    if (lv.area === 'snow' || lv.area === 'ward') this.updateSnow();
     this.spawn();
+    // Slammed hospital gates cannot be shot; dodge into another lane.
+    for (let i = this.gates.length - 1; i >= 0; i--) {
+      const gate = this.gates[i];
+      const gap = gate.wz - this.dist - PZ;
+      if (gap > .45) continue;
+      if (gap + lv.speed * dt >= -.45 && Math.abs(gate.x - this.px) < .9) {
+        this.gates.splice(i, 1);
+        if (this.t >= this.until.shield) {
+          this.die('warden');
+          return;
+        }
+      } else if (gap < -.45) this.gates.splice(i, 1);
+    }
     // Traps stay on the road independently of the thrower and cannot be shot.
     for (let i = this.crackers.length - 1; i >= 0; i--) {
       const trap = this.crackers[i];
@@ -529,6 +557,17 @@ class Game {
       }
       if (th.dieT >= 0) {
         th.dieT += dt;
+        if (th.rolling) {
+          const prevZ = th.wz - this.dist + lv.speed * dt;
+          th.wz -= th.v * 0.9 * enemyDt;
+          const rz = th.wz - this.dist;
+          if (this.t >= this.until.shield && prevZ > PZ - 0.8 && rz < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95) {
+            this.die('gurney');
+            return;
+          }
+          if (rz > PZ && rz < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9)
+            this.danger = Math.max(this.danger, 1 - (rz - PZ) / (28 - PZ));
+        }
         continue;
       }
       th.hitT = Math.max(0, th.hitT - dt);
@@ -571,11 +610,11 @@ class Game {
         vib(35);
       }
       // Count down to the near edge of the hitbox, even on the fastest levels.
-      const switchAt = th.type === 'nurse' ? PZ + closingSpeed * 1.1 : th.superBabka ? PZ + 0.5 + closingSpeed * 0.48 : lv.speed * 2 + 8;
-      const skiing = th.type === 'skier';
+      const switchAt = th.superBabka ? PZ + 0.5 + closingSpeed * 0.48 : lv.speed * 2 + 8;
+      const skiing = th.type === 'skier' || th.type === 'gurney';
       if (skiing) th.turnWait = Math.max(0, (th.turnWait || 0) - activeDt);
       const canCarve = skiing && !th.turnWait && z < 60 && z > PZ + .5 + closingSpeed * .82;
-      if (activeDt > 0 && (canCarve || ((th.type === 'babka' || th.type === 'yaga' || th.type === 'nurse') && !th.switched && z < switchAt))) {
+      if (activeDt > 0 && (canCarve || ((th.type === 'babka' || th.type === 'yaga') && !th.switched && z < switchAt))) {
         if (skiing) th.turnWait = .18; // Retry a blocked turn without rolling every frame.
         else th.switched = true;
         const o = [];
@@ -591,7 +630,7 @@ class Game {
             o.push(nl);
         }
         if (o.length) {
-          th.lane = (th.superBabka || th.type === 'nurse') && o.includes(this.lane)
+          th.lane = th.superBabka && o.includes(this.lane)
             ? this.lane
             : o[Math.floor(Math.random() * o.length)];
           th.tx = laneX(th.lane);
@@ -607,7 +646,7 @@ class Game {
         th.x = th.turnFrom + (th.tx - th.turnFrom) * u * u * (3 - 2 * u);
         th.bank = (th.tx - th.turnFrom) / 1.8 * 4 * u * (1 - u);
       } else if (!skiing) {
-        th.x += (th.tx - th.x) * Math.min(1, activeDt * (th.superBabka || th.type === 'nurse' ? 12 : 3.5));
+        th.x += (th.tx - th.x) * Math.min(1, activeDt * (th.superBabka ? 12 : 3.5));
       }
       const span = th.fat ? 0.9 : 0; // толстый занимает два ряда
       if (this.t >= this.until.shield && previousZ > PZ - 0.8 && z < PZ + 0.5 && Math.abs(th.x - this.px) < 0.95 + span) {
@@ -636,12 +675,15 @@ class Game {
       if (z > PZ && z < 28 && Math.abs(th.x - laneX(this.lane)) < 0.9 + span)
         this.danger = Math.max(this.danger, 1 - (z - PZ) / (28 - PZ));
     }
-    this.things = this.things.filter((th) => !th.taken && th.wz - this.dist > -2 && !(th.dieT > 1.2));
+    const hasDefib = lv.area === 'ward' && this.things.some((q) => !q.coin && q.dieT < 0 && q.type === 'defib');
+    this.things = this.things.filter((th) => !th.taken && th.wz - this.dist > -2 && (th.rolling || !(th.dieT > (hasDefib ? 2.4 : 1.2))));
+    this.fallenStretchers = this.fallenStretchers.filter((s) => s.wz - this.dist > -4);
+    this.reviveArcs = this.reviveArcs.filter((a) => this.t - a.at < 0.55);
     // Все волны уже вышли и живых зомби впереди нет: через полсекунды финиш, без долгой пробежки
     const cleared =
       this.dist > lv.length - 100 &&
-      this.next >= lv.length - 22 && !this.crackers.length &&
-      !this.things.some((th) => !th.coin && th.dieT < 0 && th.wz - this.dist > PZ - 1.5);
+      this.next >= lv.length - 22 && !this.crackers.length && !this.gates.length &&
+      !this.things.some((th) => !th.coin && (th.dieT < 0 || th.rolling) && th.wz - this.dist > PZ - 1.5);
     this.clearT = cleared ? (this.clearT || 0) + dt : 0;
     if (this.dist >= lv.length || this.clearT > 0.5) {
       this.state = 'win';
@@ -675,30 +717,36 @@ class Game {
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
       const due = this.encounters.filter(e => e.at <= z).sort((a,b) => a.at-b.at)[0];
-      const lane = Math.floor(Math.random()*3);
-      const lanes = [lane];
+      const mainType = due?.type ?? 'wardWalker';
+      const isWide = !!wardTypes[mainType].fat;
+      const lane = isWide ? Math.floor(Math.random()*2) : Math.floor(Math.random()*3);
+      const lanes = isWide ? [lane, lane + 1] : [lane];
       if (due) due.at = z + due.interval;
-      const add = (type, l) => {
-        const {v, hp, first} = wardTypes[type];
-        const enemy = this.zombie(z, l, type, v, hp + Math.floor((lv.index+1-first)/7));
+      const add = (type, l, wz = z) => {
+        const {v, hp, first, fat} = wardTypes[type];
+        const enemy = this.zombie(wz, l, type, v, hp + Math.floor((lv.index+1-first)/7));
         enemy.maxHP = enemy.hp;
+        if (fat) {
+          enemy.fat = true;
+          enemy.x = enemy.tx = laneX(l) + .9;
+        }
         this.things.push(enemy);
       };
-      add(due?.type ?? 'patient', lane);
-      if (due?.type === 'doctor' || (due?.type !== 'surgeon' && Math.random() < lv.two)) {
+      add(mainType, lane);
+      if (mainType === 'defib') {
         const other = (lane + 1 + Math.floor(Math.random()*2)) % 3;
         lanes.push(other);
-        add('patient', other);
+        add('wardWalker', other, z - 4);
+      } else if (!isWide && Math.random() < lv.two) {
+        const other = (lane + 1 + Math.floor(Math.random()*2)) % 3;
+        lanes.push(other);
+        add('wardWalker', other);
       }
       this.coinsAt(z, lanes);
       this.next += lv.gap * (.93 + .22 * Math.random());
     }
   }
   updateWard(activeDt) {
-    if (this.mop && this.t >= this.mop.at + 3) {
-      this.disarmed = false;
-      this.mop = null;
-    }
     const hand = this.hand;
     if (!hand) return;
     const gap = hand.door - this.dist - 6;
@@ -714,28 +762,47 @@ class Game {
   }
   wardAbility(th, z, previousZ, closingSpeed) {
     const eta = (z - PZ) / closingSpeed;
-    if (th.type === 'cleaner' && previousZ > PZ && z <= PZ && this.t >= this.until.shield &&
-        Math.abs(th.x - this.px) < 2.7 && Math.abs(th.x - this.px) >= .95) {
-      this.mop = {at: this.t, x: th.x, playerX: this.px};
-      this.disarmed = true;
-      this.trigger = false;
-      vib([35,25,60]);
+    if (th.type === 'cleaner' && !th.thrown && z > PZ && z - PZ <= closingSpeed * 1.65) {
+      th.thrown = true;
+      this.snowballs.push({
+        from: th.x, distance: z - PZ, impact: this.t + .6,
+        x: .25 + Math.random() * .5, y: .32 + Math.random() * .24,
+        kind: 'rag',
+      });
+      vib(25);
     }
     if (eta <= 0) return;
-    if (th.type === 'surgeon' && eta < 1.55 && !th.charging) {
-      th.windup = true;
-      if (eta < .85) {
-        th.charging = true;
-        th.windup = false;
-        th.v += 12;
+    if (th.type === 'warden' && !th.gated && eta < 2.0 && z > PZ + 8) {
+      th.gated = true;
+      const gl = this.lane;
+      const gateZ = this.dist + PZ + Math.max(11, this.lv.speed * 1.05);
+      this.gates.push({ lane: gl, x: laneX(gl), wz: gateZ, at: this.t });
+      this.wardenShoutUntil = this.t + 1.8;
+      vib([40, 25, 40]);
+    }
+    if (th.type === 'xray' && !th.flashed && eta < 2.2) {
+      th.flashed = true;
+      if (this.t >= this.until.shield) {
+        this.xrayUntil = this.t + 2;
+        this.xrayFlashAt = this.t;
+        vib([45, 30, 45]);
       }
     }
-    if (th.type === 'doctor' && eta < 2.5 && this.t >= (th.nextHeal ?? 0)) {
-      for (const q of this.things) {
-        if (q === th || q.coin || q.dieT >= 0 || q.hp >= q.maxHP || Math.abs(q.wz-th.wz)>24 || q.wz <= this.dist+PZ) continue;
-        q.hp = Math.min(q.maxHP, q.hp+2);
-        q.healed = th.healed = this.t;
-        th.nextHeal = this.t + 1.4;
+    if (th.type === 'defib' && eta < 5.0 && this.t >= (th.nextShock ?? 0)) {
+      const corpse = this.things.find(q =>
+        q !== th && !q.coin && q.dieT >= 0 && !q.rolling && !q.revived &&
+        q.type !== 'defib' && q.type !== 'stretcher' &&
+        q.wz > this.dist + PZ + 3.5 && Math.abs(q.wz - th.wz) < 32
+      );
+      if (corpse) {
+        corpse.dieT = -1;
+        corpse.hp = Math.max(2, Math.ceil((corpse.maxHP || 3) * 0.65));
+        corpse.revived = true;
+        corpse.revivedAt = this.t;
+        corpse.hitT = 0.14;
+        th.nextShock = this.t + 1.6;
+        this.reviveArcs.push({ fromX: th.x, fromZ: th.wz, toX: corpse.x, toZ: corpse.wz, at: this.t });
+        vib([25, 20, 40]);
       }
     }
   }

@@ -139,7 +139,7 @@ $('routes').onclick = (event) => {
 };
 function renderMenu() {
   document.body.dataset.theme = area;
-  const portrait = area === 'ward' ? 'art/wardWalker.webp?v=115' : area === 'snow' ? 'art/ambush.webp?v=2'
+  const portrait = area === 'ward' ? 'art/wardCast.webp?v=64' : area === 'snow' ? 'art/ambush.webp?v=2'
     : area === 'forest' ? 'art/forestFace.webp?v=64' : 'art/zombie.webp?v=75';
   if ($('monster').getAttribute('src') !== portrait) $('monster').src = portrait;
   const { levels } = routes[area];

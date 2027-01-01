@@ -1664,7 +1664,7 @@ hr {
   pointer-events:none;
 }
 [data-theme="ward"] #monster {
-  top:0; left:0; width:800%; max-width:none;
+  top:0; left:0; width:300%; max-width:none;
   transform:none; animation:none; mask-image:none;
   filter:drop-shadow(-4px 0 8px #ae240999);
 }

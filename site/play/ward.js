@@ -1,6 +1,30 @@
 'use strict';
-// All 7 Hospital (Медсанчасть) zombies use smooth 48-frame (8 × 6) sprite sheets.
+// Straitjacket patient in the original atlas: x, y, width, height, face X/Y and hip Y.
+const patientFrame = [30, 5, 360, 617, 217, 80, 367];
+function drawPatient(th, time, height) {
+  const [x,y,w,h,face,,hip] = patientFrame;
+  const stride = (time * (1.05 + th.v*.095) + th.seed) * tau;
+  const step = Math.sin(stride), dead = cl(th.dieT/.5);
+  ctx.globalAlpha *= 1-dead;
+  disc(0,0,height*.22,height*.036,'#000a');
+  ctx.rotate(dead*1.35 + th.hitT*1.3 + .03*step + (th.tx-th.x)*.13);
+  const size = height / h;
+  ctx.scale(size,size);
+  const rise = 10*step*step;
+  // Plant alternate feet. Pivot each lower leg independently from the coat.
+  for (const dir of [-1,1]) {
+    const swing = step*dir, start = dir < 0 ? x : x+w/2;
+    ctx.save();
+    ctx.translate(x+w/2-face,hip-y-h+rise);
+    ctx.transform(1,0,.065*Math.cos(stride),1-(rise+Math.max(0,swing)*37)/(y+h-hip),0,0);
+    ctx.drawImage(art.wardCast,start,hip,w/2,y+h-hip,dir<0?-w/2:0,0,w/2,y+h-hip);
+    ctx.restore();
+  }
+  ctx.drawImage(art.wardCast,x,y,w,hip-y+3,x-face,-h+rise,w,hip-y+3);
+}
+
 function wardSprite(th, time, height, shot, width) {
+  if (th.type === 'wardWalker') return drawPatient(th, time, height);
   const img = art[th.type];
   if (!img) return;
   const cw = img.width / 8, ch = img.height / 6;
@@ -69,6 +93,12 @@ function wardSprite(th, time, height, shot, width) {
 }
 
 function wardScare(time, type, shake) {
+  if (type === 'wardWalker') {
+    const [x,y,w,h,fx,fy] = patientFrame;
+    const k = Math.max(W/185,H/405)*(1.1+cl(time/.24)*1.12);
+    ctx.drawImage(art.wardCast,x,y,w,h,W/2+shake-(fx-x)*k,H*.38-(fy-y)*k,w*k,h*k);
+    return;
+  }
   const img = art[type];
   if (!img) return;
   const cw = img.width / 8, ch = img.height / 6;

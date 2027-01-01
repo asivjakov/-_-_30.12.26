@@ -22,7 +22,7 @@ async function loadArt() {
   paintBottle();
   await Promise.all([
     loadGuns(),
-    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, ...Object.keys(wardTypes), 'wardProps', 'ragSplat', 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
+    ...[...Object.keys(routes).filter(id => id !== 'snow'), ...winterSkies, ...Object.keys(wardTypes).filter(id => id !== 'wardWalker'), 'wardCast', 'wardProps', 'ragSplat', 'ice', 'winterProps', 'forestProps', 'yaga', 'hunter', 'wolf', 'werewolf', 'cannibal', 'leshy', 'bearLeap', 'soil', 'maidenFace', 'kick', 'skierFace', 'pyroFace', 'sled', 'bearFace', 'bigfootFace', 'gift', 'frostFace', 'pack', 'signal', 'courierFace', 'drunkFace', 'splat', 'snowman', 'rime', 'snowFace', 'forestFace', 'zombie', 'babka', 'sprinter', ...Object.values(gaits).map((gait) => gait.sheet)].map(async (name) => {
       const img = new Image();
       img.src = routes[name]?.image || 'art/' + name + '.webp?v=' + (wardTypes[name] || name === 'ragSplat' ? 115 : smooth48.has(name) ? 109 : name === 'skierFace' ? 98 : name === 'forestProps' ? 90 : name === 'winterProps' ? 88 : name === 'frostworks' ? 83 : winterSkies.includes(name) ? 80 : name === 'zombie' ? 75 : 64);
       await img.decode();

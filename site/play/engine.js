@@ -208,14 +208,16 @@ function winterHP(level, first, base, every) {
   return base + Math.floor((level - first) / every);
 }
 const courierTiming = { aim: 0.52, flight: 0.48, approach: 1.32 };
+// Порядок знакомства как в кампании: первые уровни только обычные, дальше новые по одному.
+// at и interval — у тех, кто выходит в одиночку: первая встреча и пауза до следующей, в метрах
 const wardTypes = {
-  wardWalker: {first:1, hp:3, v:3, sound:'walker'},
-  addict:     {first:1, hp:4, v:4, sound:'drunk', at:55, interval:135},
-  cleaner:    {first:1, hp:5, v:3, sound:'babka', at:100, interval:145},
-  xray:       {first:10, hp:6, v:3, sound:'cop', at:115, interval:175},
-  stretcher:  {first:14, hp:10, v:2.2, sound:'cannibal', fat:true, at:145, interval:195},
-  gurney:     {first:16, hp:5, v:7.5, sound:'runner', at:165, interval:160},
-  defib:      {first:24, hp:7, v:3, sound:'cop', at:185, interval:180},
+  wardWalker: {first:1, hp:2, v:1.5, sound:'walker'},
+  cleaner:    {first:3, hp:4, v:3, sound:'babka'},
+  addict:     {first:5, hp:4, v:4, sound:'drunk', at:90, interval:190},
+  xray:       {first:10, hp:6, v:3, sound:'cop', at:140, interval:260},
+  stretcher:  {first:14, hp:10, v:2.2, sound:'cannibal', fat:true, at:200, interval:220},
+  gurney:     {first:16, hp:5, v:7.5, sound:'runner', at:170, interval:210},
+  defib:      {first:24, hp:7, v:3, sound:'cop', at:240, interval:270},
 };
 const throws = {
   addict: courierTiming,
@@ -269,7 +271,7 @@ class Game {
       reviveArcs: [],
       encounters: lv.area === 'ward' ? Object.entries(wardTypes)
         .filter(([, e]) => e.at && lv.index+1 >= e.first)
-        .map(([type,e]) => ({type, ...e})) : lv.area === 'forest' ? forestEncounters(lv.index+1) : [],
+        .map(([type,e]) => ({type, ...e, at: e.at + Math.random()*45})) : lv.area === 'forest' ? forestEncounters(lv.index+1) : [],
       curseUntil: 0, stunUntil: 0, hunterShot: null,
       next: 34,
       delivery: null,
@@ -694,38 +696,47 @@ class Game {
       dieT: -1,
     };
   }
+  // Та же схема, что в кампании: обычные волны вперемешку, особые зомби по одному и с запасом места
   spawnWard() {
-    const lv = this.lv;
+    const lv = this.lv, R = Math.random, levelNumber = lv.index + 1;
     while (this.next < this.dist + 78 && this.next < lv.length - 22) {
       const z = this.next;
-      const due = this.encounters.filter(e => e.at <= z).sort((a,b) => a.at-b.at)[0];
-      const mainType = due?.type ?? 'wardWalker';
-      const isWide = !!wardTypes[mainType].fat;
-      const lane = isWide ? Math.floor(Math.random()*2) : Math.floor(Math.random()*3);
-      const lanes = isWide ? [lane, lane + 1] : [lane];
-      if (due) due.at = z + due.interval;
-      const add = (type, l, wz = z) => {
-        const {v, hp, first, fat} = wardTypes[type];
-        const enemy = this.zombie(wz, l, type, v, hp + Math.floor((lv.index+1-first)/7));
+      const add = (type, lane, wz, v, hp) => {
+        const enemy = this.zombie(wz, lane, type, v, hp);
         enemy.maxHP = enemy.hp;
-        if (fat) {
+        if (wardTypes[type].fat) {
           enemy.fat = true;
-          enemy.x = enemy.tx = laneX(l) + .9;
+          enemy.x = enemy.tx = laneX(lane) + .9;
         }
         this.things.push(enemy);
       };
-      add(mainType, lane);
-      if (mainType === 'defib') {
-        const other = (lane + 1 + Math.floor(Math.random()*2)) % 3;
-        lanes.push(other);
-        add('wardWalker', other, z - 4);
-      } else if (!isWide && Math.random() < lv.two) {
-        const other = (lane + 1 + Math.floor(Math.random()*2)) % 3;
-        lanes.push(other);
-        add('wardWalker', other);
+      const due = this.encounters.filter(e => e.at <= z).sort((a,b) => a.at-b.at)[0];
+      if (due && z < lv.length - 45) {
+        const lane = Math.floor(R() * (due.fat ? 2 : 3));
+        add(due.type, lane, z, due.v, due.hp + Math.floor((levelNumber - due.first) / 7));
+        this.coinsAt(z, due.fat ? [lane, lane + 1] : [lane]);
+        due.at = z + due.interval + R() * 70;
+        // Два особых подряд не выходят
+        for (const e of this.encounters) e.at = Math.max(e.at, z + 50);
+        this.next += lv.gap + 16;
+        continue;
+      }
+      let lanes;
+      if (levelNumber >= wardTypes.cleaner.first && R() < lv.babka) {
+        lanes = [Math.floor(R() * 3)];
+        add('cleaner', lanes[0], z, 3 * (.7 + R() * .6), 4 + Math.floor(lv.index / 7));
+      } else {
+        lanes = [0, 1, 2].sort(() => R() - .5).slice(0, R() < lv.two ? 2 : 1);
+        lanes.forEach((lane, i) => {
+          const fast = R() < (levelNumber === 2 ? .1 : lv.runner);
+          // Второй идёт следом, а не плечом к плечу
+          const wz = z + (i ? lv.gap * (.15 + R() * .15) : 0);
+          add('wardWalker', lane, wz, fast ? 5.5 * (.75 + R() * .5) : 1.5 * (.6 + R() * .8),
+            fast ? 1 + Math.floor(lv.index / 7) : 2 + Math.floor(lv.index / 5));
+        });
       }
       this.coinsAt(z, lanes);
-      this.next += lv.gap * (.93 + .22 * Math.random());
+      this.next += lv.gap * (.85 + R() * .45);
     }
   }
   updateWard() {}

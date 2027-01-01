@@ -1123,15 +1123,28 @@ test('Page scripts share one scope without clashing names', () => {
   assert.doesNotThrow(() => new vm.Script(files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n')));
 });
 
-test('Ward has a separate roster with guaranteed first encounters',()=>{
+test('Ward introduces zombies one by one and sends special ones alone',()=>{
   const {run}=model();
-  for(const [index,types] of run(`routes.ward.levels.map(lv=>{
-    const g=new Game(lv); g.dist=lv.length; g.spawn();
-    return [lv.index, [...new Set(g.things.filter(z=>!z.coin).map(z=>z.type))]];
-  })`)) {
-    const roster={wardWalker:1,addict:1,cleaner:1,xray:10,stretcher:14,gurney:16,defib:24};
-    assert.deepEqual([...types].sort(),Object.keys(roster).filter(t=>index+1>=roster[t]).sort());
-  }
+  const first={wardWalker:1,cleaner:3,addict:5,xray:10,stretcher:14,gurney:16,defib:24};
+  const timed=['addict','xray','stretcher','gurney','defib'];
+  const met=new Set();
+  for(let round=0;round<6;round++)
+    for(const [index,gap,list] of run(`routes.ward.levels.map(lv=>{
+      const g=new Game(lv); g.dist=lv.length; g.spawn();
+      return [lv.index, lv.gap, g.things.filter(z=>!z.coin).map(z=>({type:z.type,at:z.wz,v:z.v}))];
+    })`)) {
+      const types=new Set(list.map(z=>z.type));
+      for(const type of types){met.add(type);assert.ok(index+1>=first[type],type+' '+(index+1));}
+      for(const type of timed)if(index+1>=first[type])assert.ok(types.has(type),type+' '+(index+1));
+      list.sort((a,b)=>a.at-b.at);
+      for(let i=1;i<list.length;i++){
+        const [a,b]=[list[i-1],list[i]];
+        assert.ok(b.at-a.at>=gap*.14,'side by side on '+(index+1));
+        assert.ok(!(timed.includes(a.type)&&timed.includes(b.type)));
+        if(timed.includes(a.type))assert.ok(b.at-a.at>=gap+15);
+      }
+    }
+  assert.equal(met.size,7);
 });
 test('Addict syringe applies drunk + toxic visual effect, respects shield and dodge',()=>{
   for(const action of ['hit','shield','dodge','interrupt']){
@@ -1170,13 +1183,14 @@ test('Cleaner throws wipeable rag splats with 10% chance, lasting 20s like snowb
 });
 test('X-ray triggers 2s blackout, stretcher spawns third zombie, gurney rolls after death and defib revives',()=>{
   const {run}=model();
+  run('function onEnd() {}');
   // X-ray flashes for 2s
   run(`const gx=new Game(routes.ward.levels[9]);gx.next=Infinity;
     const xr=gx.zombie(PZ+22,0,'xray',3,6);gx.things=[xr];gx.update(.02)`);
   assert.ok(run('gx.xrayUntil>gx.t && Math.abs(gx.xrayUntil-gx.t-2)<.05'));
   // Stretcher occupies 2 lanes and spawns wardWalker on death
   run(`const gs=new Game(routes.ward.levels[13]);gs.next=Infinity;
-    const st=gs.zombie(PZ+20,0,'stretcher',2.2,10);st.fat=true;st.x=st.tx=-.9;gs.things=[st];gs.kill(st)`);
+    const sr=gs.zombie(PZ+20,0,'stretcher',2.2,10);sr.fat=true;sr.x=sr.tx=-.9;gs.things=[sr];gs.kill(sr)`);
   assert.equal(run('gs.fallenStretchers.length'),1);
   assert.ok(run("gs.things.some(z=>z.type==='wardWalker' && z.dieT<0)"));
   // Gurney keeps rolling after death and kills player if not dodged

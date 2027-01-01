@@ -1125,16 +1125,15 @@ test('Page scripts share one scope without clashing names', () => {
 
 test('Ward has a separate roster with guaranteed first encounters',()=>{
   const {run}=model();
-  for(const [index,types,hand] of run(`routes.ward.levels.map(lv=>{
+  for(const [index,types] of run(`routes.ward.levels.map(lv=>{
     const g=new Game(lv); g.dist=lv.length; g.spawn();
-    return [lv.index, [...new Set(g.things.filter(z=>!z.coin).map(z=>z.type))],!!g.hand];
+    return [lv.index, [...new Set(g.things.filter(z=>!z.coin).map(z=>z.type))]];
   })`)) {
-    const roster={wardWalker:1,addict:1,cleaner:1,warden:3,xray:10,stretcher:14,gurney:16,defib:24};
+    const roster={wardWalker:1,addict:1,cleaner:1,xray:10,stretcher:14,gurney:16,defib:24};
     assert.deepEqual([...types].sort(),Object.keys(roster).filter(t=>index+1>=roster[t]).sort());
-    assert.equal(hand,index>=2);
   }
 });
-test('Addict syringe applies drunk effect, respects shield and dodge',()=>{
+test('Addict syringe applies drunk + toxic visual effect, respects shield and dodge',()=>{
   for(const action of ['hit','shield','dodge','interrupt']){
     const {run}=model();
     run(`const g=new Game(routes.ward.levels[0]);g.next=Infinity;
@@ -1145,58 +1144,50 @@ test('Addict syringe applies drunk effect, respects shield and dodge',()=>{
     if(action==='shield') run('g.until.shield=5');
     run('for(let i=0;i<51;i++)g.update(.02)');
     assert.equal(run('g.drunkUntil>g.t'),action==='hit');
+    assert.equal(run('g.tripUntil>g.t'),action==='hit');
     if(action==='hit')assert.ok(Math.abs(run('g.drunkUntil-g.t')-5)<.04);
   }
 });
-test('Cleaner throws wipeable rag splats like winter snowballs and respects shield',()=>{
+test('Cleaner throws wipeable rag splats with 10% chance, lasting 20s like snowballs',()=>{
   for(const shield of [0,5]){
     const {run}=model();
     run(`const g=new Game(routes.ward.levels[0]);g.next=Infinity;g.until.shield=${shield};
-      const z=g.zombie(PZ+18,1,'cleaner',3,5);g.things=[z];g.update(.02);`);
+      const z=g.zombie(PZ+18,1,'cleaner',3,5);z.ragThrow=true;g.things=[z];g.update(.02);`);
     assert.equal(run('g.snowballs.length'),1);
     assert.equal(run('g.snowballs[0].kind'),'rag');
     run('for(let i=0;i<35;i++)g.update(.02)');
     assert.equal(run('g.splats.length'),shield?0:1);
     if(!shield){
       assert.equal(run('g.splats[0].kind'),'rag');
+      assert.ok(Math.abs(run('g.splats[0].until-g.t')-20)<.2);
       assert.equal(run('g.wipeSnow(g.splats[0]);g.splats.length'),0);
     }
   }
-});
-test('Ward hands catch only the matching side and release after 700 ms',()=>{
-  for(const shield of [0,4])for(const side of [-1,1]){
-    const {run}=model();
-    run(`const g=new Game(routes.ward.levels[2]);g.next=Infinity;g.until.shield=${shield};
-    g.hand={side:${side},door:67};g.dist=60.9;g.px=1.8;g.lane=2;g.update(.02);g.move(-1)`);
-    assert.equal(run('g.lane'),side===1&&!shield?2:1);
-    assert.ok(run('g.update(.71);g.move(-1);g.lane<=1'));
-  }
-});
-test('Warden slams lane gate, xray triggers 2s blackout, stretcher spawns third zombie, gurney rolls after death and defib revives',()=>{
   const {run}=model();
-  // Warden slams gate on player lane
-  run(`const g=new Game(routes.ward.levels[2]);g.next=Infinity;g.hand=null;
-    const w=g.zombie(PZ+20,0,'warden',3.2,5);g.things=[w];g.update(.02)`);
-  assert.equal(run('g.gates.length'),1);
-  assert.ok(run('g.wardenShoutUntil>g.t'));
+  run(`const g=new Game(routes.ward.levels[0]);g.next=Infinity;
+    const z=g.zombie(PZ+18,1,'cleaner',3,5);z.ragThrow=false;g.things=[z];g.update(.02);`);
+  assert.equal(run('g.snowballs.length'),0);
+});
+test('X-ray triggers 2s blackout, stretcher spawns third zombie, gurney rolls after death and defib revives',()=>{
+  const {run}=model();
   // X-ray flashes for 2s
-  run(`const gx=new Game(routes.ward.levels[9]);gx.next=Infinity;gx.hand=null;
+  run(`const gx=new Game(routes.ward.levels[9]);gx.next=Infinity;
     const xr=gx.zombie(PZ+22,0,'xray',3,6);gx.things=[xr];gx.update(.02)`);
   assert.ok(run('gx.xrayUntil>gx.t && Math.abs(gx.xrayUntil-gx.t-2)<.05'));
   // Stretcher occupies 2 lanes and spawns wardWalker on death
-  run(`const gs=new Game(routes.ward.levels[13]);gs.next=Infinity;gs.hand=null;
+  run(`const gs=new Game(routes.ward.levels[13]);gs.next=Infinity;
     const st=gs.zombie(PZ+20,0,'stretcher',2.2,10);st.fat=true;st.x=st.tx=-.9;gs.things=[st];gs.kill(st)`);
   assert.equal(run('gs.fallenStretchers.length'),1);
   assert.ok(run("gs.things.some(z=>z.type==='wardWalker' && z.dieT<0)"));
   // Gurney keeps rolling after death and kills player if not dodged
-  run(`const gg=new Game(routes.ward.levels[15]);gg.next=Infinity;gg.hand=null;
+  run(`const gg=new Game(routes.ward.levels[15]);gg.next=Infinity;
     const gu=gg.zombie(PZ+4,1,'gurney',7.5,5);gg.things=[gu];gg.kill(gu)`);
   assert.ok(run('gu.rolling'));
   run('for(let i=0;i<25;i++)gg.update(.02)');
   assert.equal(run('gg.state'),'dead');
   assert.equal(run('gg.killer'),'gurney');
   // Defib revives killed hospital zombie
-  run(`const gd=new Game(routes.ward.levels[23]);gd.next=Infinity;gd.hand=null;
+  run(`const gd=new Game(routes.ward.levels[23]);gd.next=Infinity;
     const df=gd.zombie(PZ+30,0,'defib',3,7), dead=gd.zombie(PZ+24,2,'wardWalker',3,3);
     dead.maxHP=3;gd.things=[df,dead];gd.kill(dead);gd.update(.02)`);
   assert.equal(run('dead.dieT'),-1);

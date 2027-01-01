@@ -17,7 +17,7 @@ addEventListener('resize', resize);
 // Номер обстановки: на Зимнике повторяется по кругу, на других маршрутах совпадает с уровнем
 const sceneOf = (g) => g.lv.scene ?? g.lv.index;
 const winterSkies = ['frostworks', 'town', 'plant', 'radar', 'relay', 'redStar'];
-const smooth48 = new Set(['janitor','bear','bearLeap','bigfoot','drunk','cop','frost','pyro','skier','maiden','snowWalker','forestWalker','yaga','hunter','wolf','werewolf','cannibal','leshy','wardWalker','addict','cleaner','warden','xray','stretcher','gurney','defib']);
+const smooth48 = new Set(['janitor','bear','bearLeap','bigfoot','drunk','cop','frost','pyro','skier','maiden','snowWalker','forestWalker','yaga','hunter','wolf','werewolf','cannibal','leshy','wardWalker','addict','cleaner','xray','stretcher','gurney','defib']);
 async function loadArt() {
   paintBottle();
   await Promise.all([
@@ -1202,11 +1202,7 @@ function world(g) {
     const d = depth(g.stomp.wz - g.dist);
     drawStomp(xAt(g.stomp.x, d), yAt(d), d, stomp);
   }
-  if (location === 'ward') {
-    wardGates(g, depth, xAt, yAt, unit);
-    wardReviveArcs(g, depth, xAt, yAt, unit);
-    wardDoor(g, depth, xAt, yAt, unit);
-  }
+  if (location === 'ward') wardReviveArcs(g, depth, xAt, yAt, unit);
   const shot = g.delivery;
   if (shot) {
     const gifts = shot.owner.type === 'frost';

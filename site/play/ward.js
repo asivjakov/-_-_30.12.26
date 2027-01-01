@@ -1,5 +1,5 @@
 'use strict';
-// All 8 Hospital (Медсанчасть) zombies use smooth 48-frame (8 × 6) sprite sheets.
+// All 7 Hospital (Медсанчасть) zombies use smooth 48-frame (8 × 6) sprite sheets.
 function wardSprite(th, time, height, shot, width) {
   const img = art[th.type];
   if (!img) return;
@@ -27,7 +27,6 @@ function wardSprite(th, time, height, shot, width) {
   const bank = th.bank || 0;
   ctx.rotate(dead * 1.32 + th.hitT * 1.25 + (th.rolling ? .14 * Math.sin(time * 18) : .025 * Math.sin(phase * Math.PI / 2)) + bank * .22 - aim * .14);
   if (th.rolling) {
-    // Rolling unmanned/dead gurney warning aura & speed streaks
     ctx.save();
     for (let i = 0; i < 4; i++) {
       const sy = -drawH * (.18 + i * .22);
@@ -44,7 +43,6 @@ function wardSprite(th, time, height, shot, width) {
   ctx.drawImage(img, col * cw + 1, row * ch + 1, cw - 2, ch - 2, -drawW / 2, -drawH, drawW, drawH * (1 + th.hitT * .4));
 
   if (th.type === 'defib' && th.dieT < 0) {
-    // Subtle crackling spark accents on paddles
     ctx.save();
     const cy = -drawH * .56;
     for (let i = 0; i < 3; i++) {
@@ -119,68 +117,6 @@ function wardWarning(x, y, text, color) {
   ctx.restore();
 }
 
-function wardDoor(g, depth, xAt, yAt, unit) {
-  const hand = g.hand;
-  if (!hand || g.t < g.until.slow) return;
-  const gap = hand.door - g.dist - 6, eta = gap / g.lv.speed;
-  if (eta > 1.45 || gap < -2.6) return;
-  const d = depth(PZ + gap), side = hand.side;
-  const reach = cl((1.25 - eta) / .8);
-  const wall = xAt(side * 1.8 * .50 / .31, d), y = yAt(d) - unit * d * .58;
-  if (!hand.passed) {
-    ctx.fillStyle = '#e6432338';
-    ctx.fillRect(xAt(side * 1.8, 1) - W * .135, H * .58, W * .27, H * .26);
-    wardWarning(W * .5, H * .23, side < 0 ? '← РУКА СЛЕВА' : 'РУКА СПРАВА →', '#ff946e');
-  }
-  ctx.save();
-  ctx.translate(wall, y);
-  ctx.scale(-side * unit * d, unit * d);
-  const reachWidth = .84 * reach;
-  ctx.rotate(.09 * Math.sin(g.t * 11));
-  if (reachWidth > 0) ctx.drawImage(art.wardProps, 1229 * (1 - reach), 0, 1229 * reach, 580, 0, -.21, reachWidth, .40);
-  ctx.restore();
-}
-
-function wardGates(g, depth, xAt, yAt, unit) {
-  for (const gate of g.gates) {
-    const z = gate.wz - g.dist;
-    if (z < 0.4 || z > 78) continue;
-    const d = depth(z), x = xAt(gate.x, d), y = yAt(d);
-    const slam = cl((g.t - gate.at) / .2);
-    const w = W * .29 * d, h = unit * d * 1.42;
-    ctx.save();
-    // Red lane warning zone on floor
-    if (z > PZ) {
-      ctx.fillStyle = 'rgba(235,44,32,' + (.26 + .12 * Math.sin(g.t * 18)) + ')';
-      ctx.fillRect(xAt(gate.x, 1) - W * .135, H * .57, W * .27, H * .28);
-    }
-    ctx.translate(x, y - h * (1 - slam) * 1.15);
-    disc(0, 0, w * .54, h * .045, '#000b');
-    // Heavy Soviet hospital metal grille frame
-    ctx.strokeStyle = '#3a4648';
-    ctx.lineWidth = Math.max(2, w * .065);
-    ctx.strokeRect(-w / 2, -h, w, h);
-    ctx.strokeStyle = '#738589';
-    ctx.lineWidth = Math.max(1.5, w * .028);
-    ctx.strokeRect(-w / 2 + 1, -h + 1, w - 2, h - 2);
-    // Vertical steel bars
-    for (let i = 1; i <= 5; i++) {
-      const bx = -w / 2 + (w * i) / 6;
-      line(bx, -h, bx, 0, '#273133', Math.max(1.5, w * .042));
-      line(bx - w * .008, -h, bx - w * .008, 0, '#8ba0a4', Math.max(1, w * .014));
-    }
-    // Crossbars + red hazard stripe
-    for (const fy of [-h * .72, -h * .36]) {
-      line(-w / 2, fy, w / 2, fy, '#2f3a3c', Math.max(2, w * .05));
-    }
-    ctx.fillStyle = '#c83424cc';
-    ctx.fillRect(-w * .44, -h * .58, w * .88, h * .11);
-    ctx.fillStyle = '#f5d259';
-    ctx.fillRect(-w * .08, -h * .40, w * .16, h * .10); // brass padlock
-    ctx.restore();
-  }
-}
-
 function wardFallenStretchers(g, depth, xAt, yAt, unit) {
   for (const s of g.fallenStretchers) {
     const z = s.wz - g.dist;
@@ -190,10 +126,8 @@ function wardFallenStretchers(g, depth, xAt, yAt, unit) {
     ctx.save();
     ctx.translate(x, y);
     disc(0, 0, w * .52, h * .55, '#0008');
-    // Metal handles
     line(-w * .52, -h * .18, w * .52, -h * .18, '#6e7c7e', Math.max(1.5, h * .16));
     line(-w * .52, h * .18, w * .52, h * .18, '#556163', Math.max(1.5, h * .16));
-    // Rumpled stained white sheet
     ctx.fillStyle = '#b9b4a4';
     ctx.beginPath();
     ctx.ellipse(0, 0, w * .38, h * .55, 0, 0, tau);
@@ -245,22 +179,18 @@ function drawSkeleton(h, stride, col, glow) {
   ctx.shadowBlur = Math.max(6, h * .11);
   ctx.lineCap = 'round';
   ctx.lineWidth = lw;
-  // Skull
   const hy = -h * .86;
   ctx.beginPath();
   ctx.ellipse(0, hy, h * .095, h * .11, 0, 0, tau);
   ctx.fill();
   ctx.fillRect(-h * .055, hy + h * .06, h * .11, h * .065);
-  // Dark hollow eye sockets
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#01120a';
   disc(-h * .036, hy - h * .01, h * .024, h * .026, '#01120a');
   disc(h * .036, hy - h * .01, h * .024, h * .026, '#01120a');
   ctx.shadowBlur = Math.max(6, h * .11);
   ctx.fillStyle = col;
-  // Spine
   line(0, hy + h * .12, 0, -h * .40, col, lw * 1.15);
-  // Collarbone & 4 rib pairs
   line(-h * .16, -h * .71, h * .16, -h * .71, col, lw);
   for (let i = 0; i < 4; i++) {
     const ry = -h * (.66 - i * .055);
@@ -270,17 +200,14 @@ function drawSkeleton(h, stride, col, glow) {
     ctx.quadraticCurveTo(0, ry - h * .025, rw, ry);
     ctx.stroke();
   }
-  // Pelvis
   ctx.beginPath();
   ctx.ellipse(0, -h * .40, h * .11, h * .045, 0, 0, tau);
   ctx.stroke();
-  // Arms & legs animated with stride
   const s = Math.sin(stride);
   line(-h * .16, -h * .71, -h * .22, -h * (.52 + .04 * s), col, lw * .85);
   line(-h * .22, -h * (.52 + .04 * s), -h * .19, -h * (.36 + .05 * s), col, lw * .75);
   line(h * .16, -h * .71, h * .22, -h * (.52 - .04 * s), col, lw * .85);
   line(h * .22, -h * (.52 - .04 * s), h * .19, -h * (.36 - .05 * s), col, lw * .75);
-  // Left & right legs
   line(-h * .08, -h * .38, -h * .10, -h * (.20 - .04 * s), col, lw * .95);
   line(-h * .10, -h * (.20 - .04 * s), -h * .09, -h * (.02 - .04 * s), col, lw * .85);
   line(h * .08, -h * .38, h * .10, -h * (.20 + .04 * s), col, lw * .95);
@@ -294,14 +221,11 @@ function wardXrayOverlay(g, depth, xAt, yAt, unit) {
   const flashAge = g.t - g.xrayFlashAt;
   const fade = cl(left * 3.5);
   ctx.save();
-  // Pitch-dark radioactive X-ray blackout: hides walls/clutter, leaves only zombie skeletons!
   ctx.fillStyle = 'rgba(1,9,5,' + (.94 * fade) + ')';
   ctx.fillRect(0, 0, W, H);
-  // Subtle phosphor scanlines
   ctx.fillStyle = 'rgba(42,255,112,' + (.045 * fade) + ')';
   for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 2);
 
-  // Project and render ONLY glowing skeletons of all active zombies (and rolling gurneys!)
   const list = g.things
     .filter(th => !th.coin && (th.dieT < 0 || th.rolling))
     .sort((a, b) => b.wz - a.wz);
@@ -317,7 +241,6 @@ function wardXrayOverlay(g, depth, xAt, yAt, unit) {
     if (th.type === 'stretcher') {
       ctx.save(); ctx.translate(-h * .44, 0); drawSkeleton(h * .85, stride, '#9cffb4', '#26ff68'); ctx.restore();
       ctx.save(); ctx.translate(h * .44, 0); drawSkeleton(h * .85, stride + .6, '#9cffb4', '#26ff68'); ctx.restore();
-      // Stretcher & prone skeleton between them
       ctx.strokeStyle = '#4bff88';
       ctx.lineWidth = Math.max(1.5, h * .025);
       ctx.strokeRect(-h * .30, -h * .46, h * .60, h * .10);
@@ -336,34 +259,76 @@ function wardXrayOverlay(g, depth, xAt, yAt, unit) {
     ctx.restore();
   }
 
-  // Also show Вахтёрша's slammed steel gate as bright X-ray metal silhouette so it's readable!
-  for (const gate of g.gates) {
-    const z = gate.wz - g.dist;
-    if (z < .5 || z > 78) continue;
-    const d = depth(z), x = xAt(gate.x, d), y = yAt(d);
-    const w = W * .29 * d, h = unit * d * 1.42;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(130,255,165,' + (.9 * fade) + ')';
-    ctx.lineWidth = Math.max(2, w * .04);
-    ctx.strokeRect(x - w / 2, y - h, w, h);
-    for (let i = 1; i <= 5; i++) {
-      const bx = x - w / 2 + (w * i) / 6;
-      line(bx, y - h, bx, y, 'rgba(110,255,155,' + (.85 * fade) + ')', Math.max(1.5, w * .03));
-    }
-    ctx.restore();
-  }
-
-  // Initial radioactive flash burst (0..0.22s)
   if (flashAge >= 0 && flashAge < .22) {
     ctx.fillStyle = 'rgba(150,255,175,' + (.82 * (1 - flashAge / .22)) + ')';
     ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();
-  wardWarning(W / 2, H * .18, '☢  РЕНТГЕН · ' + Math.ceil(left) + ' С', '#7dff9e');
+  wardWarning(W / 2, H * .25, '☢  РЕНТГЕН · ' + Math.ceil(left) + ' С', '#7dff9e');
+}
+
+const tripBuffer = document.createElement('canvas');
+function wardSyringeEffect(g) {
+  const left = g.tripUntil - g.t;
+  if (left <= 0) return;
+  const age = 5 - left;
+  const f = cl(left * 1.4) * cl(age * 6);
+  ctx.save();
+  if (typeof reducedMotion === 'undefined' || !reducedMotion.matches) {
+    // Snapshot once at half-res for psychedelic green/violet hallucination split
+    const w = Math.max(1, Math.ceil(W * .6)), h = Math.max(1, Math.ceil(H * .6));
+    if (tripBuffer.width !== w || tripBuffer.height !== h) {
+      tripBuffer.width = w; tripBuffer.height = h;
+    }
+    const c = tripBuffer.getContext('2d');
+    c.clearRect(0, 0, w, h);
+    if (drawYard) c.drawImage(yard, 0, 0, w, h);
+    c.drawImage(cv, 0, 0, w, h);
+    ctx.globalCompositeOperation = 'screen';
+    for (const sign of [-1, 1]) {
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = sign < 0 ? '#a818ff72' : '#32ff4578';
+      c.fillRect(0, 0, w, h);
+      c.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = .38 * f;
+      ctx.save();
+      ctx.translate(W * .5, H * .5);
+      ctx.rotate(sign * .058 * Math.sin(g.t * 4.4) * f);
+      const zoom = 1 + f * (.15 + .07 * Math.cos(g.t * 5.2 + sign));
+      ctx.scale(zoom, zoom);
+      ctx.drawImage(tripBuffer, -W * .5 + sign * W * .048 * f, -H * .5 + Math.sin(g.t * 6 + sign) * H * .014 * f, W, H);
+      ctx.restore();
+    }
+  }
+  // Pulsing toxic green-violet border vignette + floating hallucination spots
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = f;
+  const pulse = .5 + .5 * Math.sin(g.t * 8);
+  const aura = ctx.createRadialGradient(W / 2, H * .52, W * .18, W / 2, H * .52, H * .58);
+  aura.addColorStop(0, 'rgba(0,0,0,0)');
+  aura.addColorStop(.62, 'rgba(92,255,44,' + (.28 + .14 * pulse) + ')');
+  aura.addColorStop(1, 'rgba(155,28,255,' + (.62 + .18 * pulse) + ')');
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 14; i++) {
+    const a = g.t * (.8 + (i % 4) * .25) + i * 1.9;
+    const rad = W * (.24 + (i % 5) * .085);
+    const sx = W * .5 + Math.cos(a) * rad;
+    const sy = H * .48 + Math.sin(a * 1.3) * H * .34;
+    const r = W * (.014 + (i % 3) * .009);
+    disc(sx, sy, r, r, i % 2 ? 'rgba(155,255,60,' + (.35 * f) + ')' : 'rgba(195,88,255,' + (.3 * f) + ')');
+  }
+  // Initial injection sting flash (0..0.2s)
+  if (age >= 0 && age < .2) {
+    ctx.fillStyle = 'rgba(158,255,54,' + (.55 * (1 - age / .2)) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+  wardWarning(W / 2, H * .195, '💉  ИНТОКСИКАЦИЯ · ' + Math.ceil(left) + ' С', '#b9ff52');
 }
 
 function wardEffects(g, depth, xAt, yAt, unit) {
+  if (g.t < g.tripUntil) wardSyringeEffect(g);
   if (g.t < g.xrayUntil && depth) wardXrayOverlay(g, depth, xAt, yAt, unit);
-  if (g.t < g.wardenShoutUntil) wardWarning(W / 2, H * .25, '⚠  КУДА БЕЗ БАХИЛ?! · СМЕНИ РЯД', '#ffcf48');
-  if (g.t < g.laneLockUntil) wardWarning(W / 2, H * .31, 'СХВАТИЛИ!', '#ff785a');
 }

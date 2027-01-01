@@ -782,7 +782,7 @@ function loop(n) {
       b = game.coins,
       before = game.t;
     game.update(dt);
-    if (game.lv.area === 'snow') renderSnow(game);
+    if (game.lv.area === 'snow' || game.lv.area === 'ward') renderSnow(game);
     renderPowers();
     if (game.state === 'run' && before < game.whistleAt && game.t >= game.whistleAt) sound('whistle');
     if (game.state === 'run' && game.roarAt > before) sound('roar');

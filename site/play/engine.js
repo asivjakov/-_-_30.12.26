@@ -212,18 +212,11 @@ const wardTypes = {
   wardWalker: {first:1, hp:3, v:3, sound:'walker'},
   addict:     {first:1, hp:4, v:4, sound:'drunk', at:55, interval:135},
   cleaner:    {first:1, hp:5, v:3, sound:'babka', at:100, interval:145},
-  warden:     {first:3, hp:5, v:3.2, sound:'babka', at:85, interval:165},
   xray:       {first:10, hp:6, v:3, sound:'cop', at:115, interval:175},
   stretcher:  {first:14, hp:10, v:2.2, sound:'cannibal', fat:true, at:145, interval:195},
   gurney:     {first:16, hp:5, v:7.5, sound:'runner', at:165, interval:160},
   defib:      {first:24, hp:7, v:3, sound:'cop', at:185, interval:180},
 };
-// Door jambs sit at fixed phases of the same 20 m loop as the wall texture.
-function nextWardDoor(after, length) {
-  const side = Math.random() < .5 ? -1 : 1;
-  const door = Math.ceil(after / 20) * 20 + (side < 0 ? 3 : 7);
-  return door < length - 26 ? {door, side} : null;
-}
 const throws = {
   addict: courierTiming,
   courier: courierTiming,
@@ -269,14 +262,11 @@ class Game {
       tally: {}, // убитые по типам
       state: 'run',
       things: [],
-      tripUntil: 0, ragUntil: 0,
-      gates: [],
-      wardenShoutUntil: 0,
+      tripUntil: 0,
       xrayUntil: 0,
       xrayFlashAt: -9,
       fallenStretchers: [],
       reviveArcs: [],
-      hand: lv.area === 'ward' && lv.index >= 2 ? nextWardDoor(60, lv.length) : null,
       encounters: lv.area === 'ward' ? Object.entries(wardTypes)
         .filter(([, e]) => e.at && lv.index+1 >= e.first)
         .map(([type,e]) => ({type, ...e})) : lv.area === 'forest' ? forestEncounters(lv.index+1) : [],
@@ -464,7 +454,11 @@ class Game {
       this.delivery = null;
       const hit = (shot.targets ?? [shot.target]).find(x => Math.abs(this.px - x) < 0.9);
       if (this.t >= this.until.shield && hit !== undefined) {
-        if (shot.owner.type === 'addict' || shot.owner.type === 'drunk') {
+        if (shot.owner.type === 'addict') {
+          this.drunkUntil = this.t + 5;
+          this.tripUntil = this.t + 5;
+          vib([45, 50, 45]);
+        } else if (shot.owner.type === 'drunk') {
           this.drunkUntil = this.t + 5;
           vib([45, 50, 45]);
         } else if (shot.owner.type === 'frost') {
@@ -515,19 +509,6 @@ class Game {
     if (this.state !== 'run') return;
     if (lv.area === 'snow' || lv.area === 'ward') this.updateSnow();
     this.spawn();
-    // Slammed hospital gates cannot be shot; dodge into another lane.
-    for (let i = this.gates.length - 1; i >= 0; i--) {
-      const gate = this.gates[i];
-      const gap = gate.wz - this.dist - PZ;
-      if (gap > .45) continue;
-      if (gap + lv.speed * dt >= -.45 && Math.abs(gate.x - this.px) < .9) {
-        this.gates.splice(i, 1);
-        if (this.t >= this.until.shield) {
-          this.die('warden');
-          return;
-        }
-      } else if (gap < -.45) this.gates.splice(i, 1);
-    }
     // Traps stay on the road independently of the thrower and cannot be shot.
     for (let i = this.crackers.length - 1; i >= 0; i--) {
       const trap = this.crackers[i];
@@ -682,7 +663,7 @@ class Game {
     // Все волны уже вышли и живых зомби впереди нет: через полсекунды финиш, без долгой пробежки
     const cleared =
       this.dist > lv.length - 100 &&
-      this.next >= lv.length - 22 && !this.crackers.length && !this.gates.length &&
+      this.next >= lv.length - 22 && !this.crackers.length &&
       !this.things.some((th) => !th.coin && (th.dieT < 0 || th.rolling) && th.wz - this.dist > PZ - 1.5);
     this.clearT = cleared ? (this.clearT || 0) + dt : 0;
     if (this.dist >= lv.length || this.clearT > 0.5) {
@@ -706,6 +687,7 @@ class Game {
       hp,
       ...(type === 'janitor' ? {pile: 1, stage: 1} : {}),
       snowball: type === 'walker' && this.lv.area === 'snow' && Math.random() < .15,
+      ragThrow: type === 'cleaner' && Math.random() < .1,
       seed: Math.random(),
       switched: false,
       hitT: 0,
@@ -746,23 +728,10 @@ class Game {
       this.next += lv.gap * (.93 + .22 * Math.random());
     }
   }
-  updateWard(activeDt) {
-    const hand = this.hand;
-    if (!hand) return;
-    const gap = hand.door - this.dist - 6;
-    if (gap <= 0 && !hand.passed) {
-      hand.passed = true;
-      if (activeDt && this.t >= this.until.shield && Math.abs(this.px - hand.side*1.8) < .9) {
-        this.lane = hand.side + 1;
-        this.laneLockUntil = this.t + .7;
-        vib(65);
-      }
-    }
-    if (gap < -3) this.hand = nextWardDoor(hand.door + 65, this.lv.length);
-  }
+  updateWard() {}
   wardAbility(th, z, previousZ, closingSpeed) {
     const eta = (z - PZ) / closingSpeed;
-    if (th.type === 'cleaner' && !th.thrown && z > PZ && z - PZ <= closingSpeed * 1.65) {
+    if (th.type === 'cleaner' && th.ragThrow && !th.thrown && z > PZ && z - PZ <= closingSpeed * 1.65) {
       th.thrown = true;
       this.snowballs.push({
         from: th.x, distance: z - PZ, impact: this.t + .6,
@@ -772,14 +741,6 @@ class Game {
       vib(25);
     }
     if (eta <= 0) return;
-    if (th.type === 'warden' && !th.gated && eta < 2.0 && z > PZ + 8) {
-      th.gated = true;
-      const gl = this.lane;
-      const gateZ = this.dist + PZ + Math.max(11, this.lv.speed * 1.05);
-      this.gates.push({ lane: gl, x: laneX(gl), wz: gateZ, at: this.t });
-      this.wardenShoutUntil = this.t + 1.8;
-      vib([40, 25, 40]);
-    }
     if (th.type === 'xray' && !th.flashed && eta < 2.2) {
       th.flashed = true;
       if (this.t >= this.until.shield) {
